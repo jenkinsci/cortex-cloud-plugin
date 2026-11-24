@@ -1,0 +1,38 @@
+Scanning...
+
+🔍 Scanning 8 files with Cortex CLI scanners:
+
+→ Secrets Detection
+  • Detect hardcoded credentials and sensitive data.
+
+→ SCA Vulnerabilities
+  • Scan for known CVEs in third-party libraries.
+
+→ Package Integrity
+  • Assess third-party libraries risk based on maintenance and popularity.
+
+→ License Compliance
+  • Identify legal risks from restrictive or copyleft licenses.
+
+→ IaC Misconfigurations
+  • Detect misconfigurations in IaC templates.
+
+
+⚠️  IaC (Helm) scan skipped. The IAC scanner - Helm framework requires Helm v3/v4 to be installed.
+
+
+Scanner: [1mLicense Compliance[0m
+Total: 1 (Critical: 0, High: 0, Medium: 1, Low: 0)
+
+	Check: APPSEC_LIC_MPL_2.0: "APPSEC_LIC_MPL_2.0"
+		Severity: [33mMEDIUM[0m
+		File: [36mrequirements.txt[0m
+		Documentation link: https://cortex-docs.paloaltonetworks.com/appsec-rules/license-compliance/appsec-lic-3
+
+
+
+[32m✓[0m [32mScan completed successfully.[0m
+  File(s) scanned → [32m8[0m
+  AppSec rules    → [32m39[0m
+[33mi[0m 65 Findings detected. Data was not uploaded to the platform.
+[31mERROR:[0m exit code 1

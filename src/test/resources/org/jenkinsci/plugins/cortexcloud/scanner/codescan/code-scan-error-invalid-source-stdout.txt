@@ -1,0 +1,2 @@
+<SCAN_ERROR_START>{"errorCategory":"INVALID_INPUT","message":"Invalid configuration — source: Input should be 'CORTEX_CLI', 'IDE_VSCODE', 'JENKINS', 'GITHUB_ACTIONS', 'CIRCLE_CI', 'AWS_CODE_BUILD', 'GIT_HOOK' or 'GIT_HOOK_COMMITS'"}<SCAN_ERROR_END>
+[31mERROR:[0m process exited with error: exit status 2

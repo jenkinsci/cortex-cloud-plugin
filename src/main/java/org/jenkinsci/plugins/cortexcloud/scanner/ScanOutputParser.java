@@ -191,9 +191,37 @@ public final class ScanOutputParser {
         } else {
             // Malware / Secrets / config findings are shown in the compliance table.
             v.type("Compliance");
-            v.title(cve.isEmpty() ? analysisType : cve);
+            // Compliance findings carry their name, rule and category in
+            // xdm.finding.hidden_fields (verified on cortexcli image scan output
+            // for alpine:3.2). The CLI emits no severity for them.
+            JsonObject hf = finding.has("xdm.finding.hidden_fields")
+                            && finding.get("xdm.finding.hidden_fields").isJsonObject()
+                    ? finding.getAsJsonObject("xdm.finding.hidden_fields")
+                    : new JsonObject();
+            String ruleName = asString(hf, "compliance.rule.name");
+            v.title(firstNonEmpty(asString(hf, "compliance.finding.name"), ruleName, cve, analysisType));
+            v.ruleName(ruleName);
+            v.ruleId(firstNonEmpty(asString(hf, "compliance.rule.id"), asString(nf, "xdm.logic_id")));
+            v.category(asString(hf, "compliance.finding.category"));
+            if (description.isEmpty()) {
+                v.description(asString(hf, "compliance.finding.description"));
+            }
+            // Display only: gating uses xdm.vulnerability.severity, as before.
+            v.complianceSeverity(firstNonEmpty(
+                    asString(hf, "compliance.finding.severity"),
+                    asString(nf, "xdm.finding.severity"),
+                    asString(finding, "xdm.finding.severity")));
         }
         return v;
+    }
+
+    private static String firstNonEmpty(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isEmpty()) {
+                return v;
+            }
+        }
+        return "";
     }
 
     // ---------------------------------------------------------------------

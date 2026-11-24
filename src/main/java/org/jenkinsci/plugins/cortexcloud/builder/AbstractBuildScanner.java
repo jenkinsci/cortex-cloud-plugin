@@ -12,10 +12,10 @@ import org.kohsuke.stapler.DataBoundSetter;
 /**
  * Common base for Cortex Cloud build steps.
  *
- * <p>{@link ImageBuildScanner} is currently the only concrete step. Additional scan steps are
- * planned, and they will share the options defined here (policy-violation gating, handling of
- * unparseable results, timeout) and the environment-expansion and abort helpers. The base class
- * keeps that behaviour consistent across steps.
+ * <p>Concrete steps are {@link ImageBuildScanner} and {@link CodeBuildScanner}. They share the
+ * options defined here (policy-violation gating, handling of unparseable results, timeout) and
+ * the environment-expansion and abort helpers. The base class keeps that behaviour consistent
+ * across steps.
  */
 public abstract class AbstractBuildScanner extends Builder implements SimpleBuildStep {
 

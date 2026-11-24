@@ -1,0 +1,17 @@
+<div>
+  Branch name sent as <code>--branch</code>. When blank, it is detected in this order:
+  <ol>
+    <li><code>BRANCH_NAME</code> (<code>PR-&lt;number&gt;</code>) for a pull request from a fork
+      (<code>CHANGE_FORK</code> set).</li>
+    <li><code>CHANGE_BRANCH</code> in other multibranch pull request builds (<code>CHANGE_ID</code> set), where
+      <code>BRANCH_NAME</code> is <code>PR-&lt;number&gt;</code>.</li>
+    <li><code>BRANCH_NAME</code> (multibranch jobs).</li>
+    <li><code>GIT_BRANCH</code>, with the remote prefix (<code>origin/</code>) or <code>refs/heads/</code> removed.</li>
+    <li>The git checkout in the scanned directory, read on the agent: the checked-out branch, or for a detached HEAD the
+      branch whose tip is HEAD. When several match, <code>upload</code> and <code>no-code</code> fail and ask for this
+      field; <code>no-upload</code> uses <code>main</code>, then <code>master</code>.</li>
+  </ol>
+  The <code>upload</code> and <code>no-code</code> upload modes need a branch. If none can be determined, the build fails
+  before the scan runs. Set this field (for example <code>main</code>), or run the scan inside a git checkout.
+  With <code>no-upload</code>, no branch is sent when none is found.
+</div>

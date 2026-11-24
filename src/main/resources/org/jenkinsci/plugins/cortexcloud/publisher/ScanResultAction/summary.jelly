@@ -1,26 +1,56 @@
 <?jelly escape-by-default='true'?>
 <!--
-  Build-page summary box for a Cortex Cloud image scan.
+  Build-page summary for all Cortex Cloud scans in a build (image + code).
   Rendered on the build's main page (under "Build Artifacts" etc.).
+  The image block keeps the original inline styles; the code block uses Jenkins core utility classes.
 -->
 <j:jelly xmlns:j="jelly:core">
-  <div style="margin-top: 0.5em; margin-bottom: 0.5em;">
-    <b>Cortex Cloud Scan:</b>&#160;
-    <j:choose>
-      <j:when test="${it.passed}">
-        <span style="color: var(--success-color);">PASSED</span>
-      </j:when>
-      <j:otherwise>
-        <span style="color: var(--error-color);">${it.statusLabel}</span>
-      </j:otherwise>
-    </j:choose>
-    &#160;&#8212;&#160;
-    <a href="${rootURL}/${it.run.url}${it.urlName}">${it.scanTarget}</a>
-    <j:if test="${it.hasResult()}">
-      &#160;(${it.vulnerabilityCount} vulnerabilities, ${it.complianceIssueCount} compliance issues)
-    </j:if>
-    <j:if test="${it.vulnerabilityCount > 0}">
-      &#160;[Critical: ${it.criticalCount}, High: ${it.highCount}, Medium: ${it.mediumCount}, Low: ${it.lowCount}]
-    </j:if>
-  </div>
+  <j:forEach var="img" items="${it.images}">
+    <div style="margin-top: 0.5em; margin-bottom: 0.5em;">
+      <b>Cortex Cloud Image Scan:</b>&#160;
+      <j:choose>
+        <j:when test="${img.passed}">
+          <span style="color: var(--success-color);">PASSED</span>
+        </j:when>
+        <j:otherwise>
+          <span style="color: var(--error-color);">${img.summaryLabel}</span>
+        </j:otherwise>
+      </j:choose>
+      &#160;&#8212;&#160;
+      <a href="${rootURL}/${it.run.url}${it.urlName}">${img.scanTarget}</a>
+      <j:if test="${img.hasResult()}">
+        &#160;(${img.vulnerabilityCount} vulnerabilities, ${img.complianceIssueCount} compliance issues)
+      </j:if>
+      <j:if test="${img.vulnerabilityCount > 0}">
+        &#160;[Critical: ${img.criticalCount}, High: ${img.highCount}, Medium: ${img.mediumCount}, Low: ${img.lowCount}]
+      </j:if>
+    </div>
+  </j:forEach>
+  <j:forEach var="cs" items="${it.codeScans}">
+    <div class="jenkins-!-margin-top-1 jenkins-!-margin-bottom-1">
+      <b>Cortex Cloud Code Scan:</b>&#160;
+      <j:choose>
+        <j:when test="${cs.passed}">
+          <span class="jenkins-!-success-color">PASSED</span>
+        </j:when>
+        <j:when test="${cs.unstable}">
+          <span class="jenkins-!-warning-color">${cs.summaryLabel}</span>
+        </j:when>
+        <j:otherwise>
+          <span class="jenkins-!-error-color">${cs.summaryLabel}</span>
+        </j:otherwise>
+      </j:choose>
+      &#160;&#8212;&#160;
+      <a href="${rootURL}/${it.run.url}${it.urlName}">${cs.repoId}</a>
+      <j:choose>
+        <j:when test="${cs.error}">&#160;(${cs.errorMessage})</j:when>
+        <j:otherwise>
+          &#160;(${cs.total} findings)
+          <j:if test="${cs.total > 0}">
+            &#160;[Critical: ${cs.criticalCount}, High: ${cs.highCount}, Medium: ${cs.mediumCount}, Low: ${cs.lowCount}]
+          </j:if>
+        </j:otherwise>
+      </j:choose>
+    </div>
+  </j:forEach>
 </j:jelly>

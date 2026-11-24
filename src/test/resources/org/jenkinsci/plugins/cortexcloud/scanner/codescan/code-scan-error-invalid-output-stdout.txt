@@ -1,0 +1,2 @@
+<SCAN_ERROR_START>{"errorCategory":"INTERNAL_ERROR","message":"'bogus' is not a valid OutputFormat"}<SCAN_ERROR_END>
+[31mERROR:[0m process exited with error: exit status 2

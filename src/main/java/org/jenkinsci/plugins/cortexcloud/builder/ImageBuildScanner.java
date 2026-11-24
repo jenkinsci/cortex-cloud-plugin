@@ -17,6 +17,7 @@ import java.io.IOException;
 import jenkins.model.Jenkins;
 import org.jenkinsci.Symbol;
 import org.jenkinsci.plugins.cortexcloud.global.Config;
+import org.jenkinsci.plugins.cortexcloud.publisher.ImageScanReport;
 import org.jenkinsci.plugins.cortexcloud.publisher.ScanResultAction;
 import org.jenkinsci.plugins.cortexcloud.scanner.ImageScanner;
 import org.jenkinsci.plugins.cortexcloud.scanner.ScanOutcome;
@@ -208,8 +209,10 @@ public class ImageBuildScanner extends AbstractBuildScanner {
 
         boolean passed = exitPassed && !thresholdBreached;
 
-        run.addAction(new ScanResultAction(
-                resolvedImage, outcome.getExitCode(), passed, outcome.getResult(), outcome.getRawOutput()));
+        // One action per build: image and code scans share the results page.
+        ImageScanReport report = new ImageScanReport(resolvedImage, outcome.getExitCode(), passed, outcome.getResult());
+        report.setSeverityThreshold(threshold.name());
+        ScanResultAction.forRun(run).addImageReport(report);
 
         // A severity-threshold breach reflects an explicit user intent ("fail if
         // findings reach severity X") and must fail the build independently of the

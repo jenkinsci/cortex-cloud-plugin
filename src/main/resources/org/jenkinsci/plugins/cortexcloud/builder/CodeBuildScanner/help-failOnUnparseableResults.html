@@ -1,0 +1,12 @@
+<div>
+  Applies only when a severity threshold is set. When checked (the default), the build fails if:
+  <ul>
+    <li>the CLI did not write a JSON report;</li>
+    <li>the report cannot be parsed;</li>
+    <li>the report does not say how many findings there are (finding counts unknown);</li>
+    <li>findings have a severity other than critical, high, medium or low, so they cannot be compared with the
+      threshold.</li>
+  </ul>
+  This happens even when <i>Fail build on threshold breach</i> is unchecked. Uncheck this option to only log a warning
+  in these cases. Scan errors always fail the build.
+</div>

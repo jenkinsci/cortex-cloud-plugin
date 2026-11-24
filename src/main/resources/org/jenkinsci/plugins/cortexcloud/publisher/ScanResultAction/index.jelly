@@ -1,135 +1,376 @@
 <?jelly escape-by-default='true'?>
 <!--
-  Full results page for a Cortex Cloud image scan.
+  Full results page for all Cortex Cloud scans in a build (image + code).
   Reached via the build's left-nav "Cortex Cloud Scan" link.
+  Every href built from CLI output goes through SafeUrl (http/https only).
+  Code scan tabs are CSS-only (radio + :checked): no JavaScript, CSP-safe.
 -->
 <j:jelly xmlns:j="jelly:core" xmlns:l="/lib/layout" xmlns:st="jelly:stapler">
   <l:layout title="Cortex Cloud Scan">
+    <l:header>
+      <link rel="stylesheet" type="text/css" href="${rootURL}${it.cssPath}"/>
+    </l:header>
     <st:include it="${it.run}" page="sidepanel.jelly" optional="true"/>
     <l:main-panel>
       <h1>Cortex Cloud Scan</h1>
 
-      <table class="jenkins-table jenkins-table--auto-width jenkins-table--small" style="margin-bottom: 1.5em;">
-        <tbody>
-          <tr>
-            <th scope="row" style="padding-left: 0.75rem; text-align: start;">Target</th>
-            <td>${it.scanTarget}</td>
-          </tr>
-          <tr>
-            <th scope="row" style="padding-left: 0.75rem; text-align: start;">Status</th>
-            <td>
+      <j:if test="${!it.hasImages() and !it.hasCodeScans()}">
+        <p>No Cortex Cloud scan results were recorded for this build.</p>
+      </j:if>
+
+      <!-- ============================ Image scans ============================ -->
+      <j:if test="${it.hasImages()}">
+        <div class="cx-section">
+          <h2>Image Scan</h2>
+          <j:forEach var="img" items="${it.images}">
+            <div class="cx-scan">
+              <table class="jenkins-table jenkins-table--auto-width jenkins-table--small cx-meta cx-meta-image">
+                <tbody>
+                  <tr>
+                    <th scope="row">Status</th>
+                    <td>
+                      <j:choose>
+                        <j:when test="${img.passed}"><span class="cx-status-pass">PASSED</span></j:when>
+                        <j:otherwise><span class="cx-status-fail">${img.statusLabel}</span></j:otherwise>
+                      </j:choose>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Target</th>
+                    <td>${img.scanTarget}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">CLI exit code</th>
+                    <td>${img.exitCode}</td>
+                  </tr>
+                </tbody>
+              </table>
+
               <j:choose>
-                <j:when test="${it.passed}">
-                  <span style="color: var(--success-color); font-weight: bold;">PASSED</span>
+                <j:when test="${img.hasResult()}">
+                  <div class="cx-banner">
+                    <b>${img.vulnerabilityCount} vulnerabilities</b>
+                    <span class="cx-chip cx-sev-critical">Critical ${img.criticalCount}</span>
+                    <span class="cx-chip cx-sev-high">High ${img.highCount}</span>
+                    <span class="cx-chip cx-sev-medium">Medium ${img.mediumCount}</span>
+                    <span class="cx-chip cx-sev-low">Low ${img.lowCount}</span>
+                    <j:if test="${!empty(img.consoleUrl)}">
+                      <a class="cx-open" href="${img.consoleUrl}" target="_blank" rel="noopener noreferrer">Open in Cortex Cloud</a>
+                    </j:if>
+                  </div>
+
+                  <h3>Vulnerabilities (${img.vulnerabilityCount})</h3>
+                  <j:choose>
+                    <j:when test="${img.vulnerabilityCount > 0}">
+                      <table class="jenkins-table sortable">
+                        <thead>
+                          <tr>
+                            <th>CVE</th>
+                            <th>Severity</th>
+                            <th>CVSS</th>
+                            <th>Package</th>
+                            <th>Version</th>
+                            <th>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <j:forEach var="v" items="${img.vulnerabilities}">
+                            <tr>
+                              <td>
+                                <j:choose>
+                                  <j:when test="${v.validCve}">
+                                    <a href="${v.safeLink}" target="_blank" rel="noopener noreferrer">${v.cve}</a>
+                                  </j:when>
+                                  <j:otherwise>${v.cve}</j:otherwise>
+                                </j:choose>
+                              </td>
+                              <td class="cx-nowrap" data="${v.severityLevel.ordinal()}"><span class="cx-chip cx-sev-${v.severityClass}">${v.severityLabel}</span></td>
+                              <td>${v.cvss}</td>
+                              <td>${v.packageName}</td>
+                              <td>${v.packageVersion}</td>
+                              <td>${v.status}</td>
+                            </tr>
+                          </j:forEach>
+                        </tbody>
+                      </table>
+                      <j:if test="${img.vulnerabilitiesTruncated}">
+                        <p class="cx-truncated">Showing the first ${img.vulnerabilitiesShownCount} of ${img.vulnerabilityCount} vulnerabilities. Open the scan in Cortex Cloud for the full list.</p>
+                      </j:if>
+                    </j:when>
+                    <j:otherwise>
+                      <p>No vulnerabilities reported.</p>
+                    </j:otherwise>
+                  </j:choose>
+
+                  <h3>Compliance issues (${img.complianceIssueCount})</h3>
+                  <j:choose>
+                    <j:when test="${img.complianceIssueCount > 0}">
+                      <j:set var="cSev" value="${img.complianceHasSeverity}"/>
+                      <j:set var="cCat" value="${img.complianceHasCategory}"/>
+                      <table class="jenkins-table sortable">
+                        <thead>
+                          <tr>
+                            <th>Title</th>
+                            <j:if test="${cSev}"><th>Severity</th></j:if>
+                            <j:if test="${cCat}"><th>Category</th></j:if>
+                            <th>Description</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <j:forEach var="c" items="${img.complianceIssues}">
+                            <tr>
+                              <td>
+                                ${c.title}
+                                <j:if test="${!empty(c.ruleName) and c.ruleName != c.title}"><div class="cx-muted">${c.ruleName}</div></j:if>
+                              </td>
+                              <j:if test="${cSev}"><td>${c.displaySeverity}</td></j:if>
+                              <j:if test="${cCat}"><td>${c.category}</td></j:if>
+                              <td>${c.description}</td>
+                            </tr>
+                          </j:forEach>
+                        </tbody>
+                      </table>
+                      <j:if test="${img.complianceTruncated}">
+                        <p class="cx-truncated">Showing the first ${img.complianceShownCount} of ${img.complianceIssueCount} compliance issues. Open the scan in Cortex Cloud for the full list.</p>
+                      </j:if>
+                    </j:when>
+                    <j:otherwise>
+                      <p>No compliance issues reported.</p>
+                    </j:otherwise>
+                  </j:choose>
                 </j:when>
                 <j:otherwise>
-                  <span style="color: var(--error-color); font-weight: bold;">${it.statusLabel}</span>
+                  <j:if test="${!empty(img.consoleUrl)}">
+                    <div class="cx-banner">
+                      <a class="cx-open" href="${img.consoleUrl}" target="_blank" rel="noopener noreferrer">Open in Cortex Cloud</a>
+                    </div>
+                  </j:if>
+                  <p>
+                    The Cortex CLI did not emit machine-readable (JSON) results for this
+                    scan, so a detailed findings table is not available. The build
+                    pass/fail decision above is based on the CLI exit code. Review the
+                    console log for the human-readable scan output, or open the scan in
+                    the Cortex console.
+                  </p>
                 </j:otherwise>
               </j:choose>
-            </td>
-          </tr>
-          <tr>
-            <th scope="row" style="padding-left: 0.75rem; text-align: start;">CLI exit code</th>
-            <td>${it.exitCode}</td>
-          </tr>
-          <j:if test="${!empty(it.consoleUrl)}">
-            <tr>
-              <th scope="row" style="padding-left: 0.75rem; text-align: start;">Console</th>
-              <td><a href="${it.consoleUrl}" target="_blank" rel="noopener noreferrer">View in Cortex</a></td>
-            </tr>
-          </j:if>
-        </tbody>
-      </table>
+            </div>
+          </j:forEach>
+        </div>
+      </j:if>
 
-      <j:choose>
-        <j:when test="${it.hasResult()}">
-
-          <div style="margin-bottom: 1em;">
-            <b>Severity breakdown:</b>&#160;
-            <span style="color: var(--error-color);">Critical ${it.criticalCount}</span> &#160;
-            <span style="color: var(--orange);">High ${it.highCount}</span> &#160;
-            <span style="color: var(--warning-color);">Medium ${it.mediumCount}</span> &#160;
-            <span style="color: var(--text-color-secondary);">Low ${it.lowCount}</span>
-          </div>
-
-          <h2>Vulnerabilities (${it.vulnerabilityCount})</h2>
-          <j:choose>
-            <j:when test="${it.vulnerabilityCount > 0}">
-              <table class="jenkins-table sortable">
-                <thead>
-                  <tr>
-                    <th>CVE</th>
-                    <th>Severity</th>
-                    <th>CVSS</th>
-                    <th>Package</th>
-                    <th>Version</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
+      <!-- ============================ Code scans ============================= -->
+      <j:if test="${it.hasCodeScans()}">
+        <div class="cx-section">
+          <h2>Code Scan</h2>
+          <j:forEach var="cs" items="${it.codeScans}">
+            <div class="cx-scan">
+              <table class="jenkins-table jenkins-table--auto-width jenkins-table--small cx-meta cx-meta-code">
                 <tbody>
-                  <j:forEach var="v" items="${it.vulnerabilities}">
+                  <tr>
+                    <th scope="row">Status</th>
+                    <td>
+                      <j:choose>
+                        <j:when test="${cs.passed}"><span class="cx-status-pass">PASSED</span></j:when>
+                        <j:when test="${cs.unstable}"><span class="cx-status-unstable">${cs.statusLabel}</span></j:when>
+                        <j:otherwise><span class="cx-status-fail">${cs.statusLabel}</span></j:otherwise>
+                      </j:choose>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Repository</th>
+                    <td>${cs.repoId}</td>
+                  </tr>
+                  <j:if test="${!empty(cs.branch)}">
                     <tr>
-                      <td>
-                        <j:choose>
-                          <j:when test="${v.validCve}">
-                            <a href="${v.link}" target="_blank" rel="noopener noreferrer">${v.cve}</a>
-                          </j:when>
-                          <j:otherwise>${v.cve}</j:otherwise>
-                        </j:choose>
-                      </td>
-                      <td>${v.severity}</td>
-                      <td>${v.cvss}</td>
-                      <td>${v.packageName}</td>
-                      <td>${v.packageVersion}</td>
-                      <td>${v.status}</td>
+                      <th scope="row">Branch</th>
+                      <td>${cs.branch}</td>
                     </tr>
-                  </j:forEach>
+                  </j:if>
+                  <tr>
+                    <th scope="row">Directory</th>
+                    <td class="cx-mono" title="${cs.directory}">${cs.displayDirectory}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Upload mode</th>
+                    <td>${cs.uploadMode}</td>
+                  </tr>
+                  <j:if test="${cs.exitCode ge 0}">
+                    <tr>
+                      <th scope="row">CLI exit code</th>
+                      <td>${cs.exitCode}</td>
+                    </tr>
+                  </j:if>
                 </tbody>
               </table>
-            </j:when>
-            <j:otherwise>
-              <p>No vulnerabilities reported.</p>
-            </j:otherwise>
-          </j:choose>
 
-          <h2>Compliance issues (${it.complianceIssueCount})</h2>
-          <j:choose>
-            <j:when test="${it.complianceIssueCount > 0}">
-              <table class="jenkins-table sortable">
-                <thead>
-                  <tr>
-                    <th>Title</th>
-                    <th>Severity</th>
-                    <th>Description</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <j:forEach var="c" items="${it.complianceIssues}">
-                    <tr>
-                      <td>${c.title}</td>
-                      <td>${c.severity}</td>
-                      <td>${c.description}</td>
-                    </tr>
-                  </j:forEach>
-                </tbody>
-              </table>
-            </j:when>
-            <j:otherwise>
-              <p>No compliance issues reported.</p>
-            </j:otherwise>
-          </j:choose>
+              <j:forEach var="notice" items="${cs.notices}">
+                <div class="cx-notice">${notice}</div>
+              </j:forEach>
+              <j:if test="${cs.unevaluatedCount > 0}">
+                <div class="cx-notice">${cs.unevaluatedNotice}</div>
+              </j:if>
 
-        </j:when>
-        <j:otherwise>
-          <p>
-            The Cortex CLI did not emit machine-readable (JSON) results for this
-            scan, so a detailed findings table is not available. The build
-            pass/fail decision above is based on the CLI exit code. Review the
-            console log for the human-readable scan output, or open the scan in
-            the Cortex console.
-          </p>
-        </j:otherwise>
-      </j:choose>
+              <j:choose>
+                <j:when test="${cs.error}">
+                  <div class="cx-error">${cs.errorMessage}</div>
+                </j:when>
+                <j:otherwise>
+                  <div class="cx-banner">
+                    <b>${cs.total} findings</b>
+                    <span class="cx-chip cx-sev-critical">Critical ${cs.criticalCount}</span>
+                    <span class="cx-chip cx-sev-high">High ${cs.highCount}</span>
+                    <span class="cx-chip cx-sev-medium">Medium ${cs.mediumCount}</span>
+                    <span class="cx-chip cx-sev-low">Low ${cs.lowCount}</span>
+                    <j:if test="${cs.unknownCount > 0}">
+                      <span class="cx-chip cx-sev-unknown">Unknown ${cs.unknownCount}</span>
+                    </j:if>
+                    <j:if test="${!empty(cs.consoleUrl)}">
+                      <a class="cx-open" href="${cs.consoleUrl}" target="_blank" rel="noopener noreferrer">Open in Cortex Cloud</a>
+                    </j:if>
+                  </div>
+
+                  <j:set var="tabs" value="${cs.tabs}"/>
+                  <j:choose>
+                    <j:when test="${empty(tabs)}">
+                      <p>No findings.</p>
+                    </j:when>
+                    <j:otherwise>
+                      <div class="cx-tabs">
+                        <!-- Radios must precede the tab bar and panels (sibling selectors). -->
+                        <j:forEach var="tab" items="${tabs}">
+                          <j:choose>
+                            <j:when test="${tab.first}">
+                              <input type="radio" class="cx-tab-input cx-tab-${tab.id}" name="cx-tabs-${cs.index}"
+                                     id="cx-${cs.index}-${tab.id}" checked="checked"/>
+                            </j:when>
+                            <j:otherwise>
+                              <input type="radio" class="cx-tab-input cx-tab-${tab.id}" name="cx-tabs-${cs.index}"
+                                     id="cx-${cs.index}-${tab.id}"/>
+                            </j:otherwise>
+                          </j:choose>
+                        </j:forEach>
+
+                        <div class="cx-tabbar">
+                          <j:forEach var="tab" items="${tabs}">
+                            <label for="cx-${cs.index}-${tab.id}" class="cx-label-${tab.id}">${tab.label}<span class="cx-count">${tab.count}</span></label>
+                          </j:forEach>
+                        </div>
+
+                        <j:forEach var="tab" items="${tabs}">
+                          <div class="cx-panel cx-panel-${tab.id}">
+                            <j:if test="${tab.truncated}">
+                              <p class="cx-truncated">Showing the first ${tab.shownCount} of ${tab.count} findings. Open the scan in Cortex Cloud for the full list.</p>
+                            </j:if>
+                            <table class="jenkins-table sortable cx-table cx-findings">
+                              <thead>
+                                <j:choose>
+                                  <j:when test="${tab.sca}">
+                                    <tr><th>Severity</th><th>CVE</th><th>Package</th><j:if test="${tab.hasFixedIn}"><th>Fixed in</th></j:if><j:if test="${tab.hasCvss}"><th>CVSS</th></j:if><j:if test="${tab.hasKev}"><th>KEV</th></j:if><th>File</th></tr>
+                                  </j:when>
+                                  <j:when test="${tab.license}">
+                                    <tr><th>Severity</th><th>License</th><th>Package</th><th>Title</th><th>File</th></tr>
+                                  </j:when>
+                                  <j:when test="${tab.secrets}">
+                                    <tr><th>Severity</th><th>Title</th><th>File:Line</th><j:if test="${tab.hasCommit}"><th>Commit</th></j:if></tr>
+                                  </j:when>
+                                  <j:otherwise>
+                                    <tr><th>Severity</th><th>Title</th><j:if test="${tab.hasResource}"><th>Resource</th></j:if><th>File:Line</th><j:if test="${tab.hasType}"><th>Type</th></j:if></tr>
+                                  </j:otherwise>
+                                </j:choose>
+                              </thead>
+                              <tbody>
+                                <j:forEach var="f" items="${tab.findings}">
+                                  <tr>
+                                    <td class="cx-nowrap" data="${f.severityLevel.ordinal()}"><span class="cx-chip cx-sev-${f.severityClass}">${f.severity}</span></td>
+                                    <j:choose>
+                                      <j:when test="${tab.sca}">
+                                        <td class="cx-mono cx-nowrap">
+                                          <j:choose>
+                                            <j:when test="${f.guidelineLink}">
+                                              <a href="${f.guidelineUrl}" target="_blank" rel="noopener noreferrer">${f.cve}</a>
+                                            </j:when>
+                                            <j:otherwise>${f.cve}</j:otherwise>
+                                          </j:choose>
+                                        </td>
+                                        <td class="cx-nowrap">${f.packageName}<div class="cx-muted">${f.packageVersion}</div></td>
+                                        <j:if test="${tab.hasFixedIn}"><td class="cx-mono cx-nowrap">${f.fixedIn}</td></j:if>
+                                        <j:if test="${tab.hasCvss}"><td class="cx-nowrap" data="${f.cvssScore}">${f.cvss}</td></j:if>
+                                        <j:if test="${tab.hasKev}">
+                                          <td class="cx-nowrap">
+                                            <j:choose>
+                                              <j:when test="${f.kevFlag}"><span class="cx-badge cx-badge-kev">KEV</span></j:when>
+                                              <j:otherwise><span class="cx-muted">-</span></j:otherwise>
+                                            </j:choose>
+                                          </td>
+                                        </j:if>
+                                        <td class="cx-mono cx-nowrap">${f.fileLocation}</td>
+                                      </j:when>
+                                      <j:when test="${tab.license}">
+                                        <td class="cx-nowrap">${f.license}</td>
+                                        <td class="cx-nowrap">${f.packageName}<div class="cx-muted">${f.packageVersion}</div></td>
+                                        <td>
+                                          <j:choose>
+                                            <j:when test="${f.guidelineLink}">
+                                              <a href="${f.guidelineUrl}" target="_blank" rel="noopener noreferrer">${f.title}</a>
+                                            </j:when>
+                                            <j:otherwise>${f.title}</j:otherwise>
+                                          </j:choose>
+                                        </td>
+                                        <td class="cx-mono cx-nowrap">${f.fileLocation}</td>
+                                      </j:when>
+                                      <j:when test="${tab.secrets}">
+                                        <td class="cx-title">
+                                          <j:choose>
+                                            <j:when test="${f.guidelineLink}">
+                                              <a href="${f.guidelineUrl}" target="_blank" rel="noopener noreferrer">${f.displayTitle}</a>
+                                            </j:when>
+                                            <j:otherwise>${f.displayTitle}</j:otherwise>
+                                          </j:choose>
+                                        </td>
+                                        <td class="cx-mono cx-nowrap">${f.fileLocation}</td>
+                                        <j:if test="${tab.hasCommit}">
+                                          <td class="cx-nowrap">
+                                            <j:choose>
+                                              <j:when test="${f.hasCommit}">
+                                                <span class="cx-mono" title="${f.commitHash}">${f.shortCommit}</span>
+                                                <j:if test="${!empty(f.commitAuthor)}"><div class="cx-muted">${f.commitAuthor}</div></j:if>
+                                              </j:when>
+                                              <j:otherwise><span class="cx-muted">-</span></j:otherwise>
+                                            </j:choose>
+                                          </td>
+                                        </j:if>
+                                      </j:when>
+                                      <j:otherwise>
+                                        <td class="cx-title">
+                                          <j:choose>
+                                            <j:when test="${f.guidelineLink}">
+                                              <a href="${f.guidelineUrl}" target="_blank" rel="noopener noreferrer">${f.displayTitle}</a>
+                                            </j:when>
+                                            <j:otherwise>${f.displayTitle}</j:otherwise>
+                                          </j:choose>
+                                          <j:if test="${!empty(f.checkId)}"><div class="cx-muted cx-mono">${f.checkId}</div></j:if>
+                                        </td>
+                                        <j:if test="${tab.hasResource}"><td class="cx-mono cx-resource" title="${f.resource}">${f.resource}</td></j:if>
+                                        <td class="cx-mono cx-nowrap">${f.fileLocation}</td>
+                                        <j:if test="${tab.hasType}"><td class="cx-nowrap"><j:if test="${!empty(f.checkType)}"><span class="cx-badge">${f.checkType}</span></j:if></td></j:if>
+                                      </j:otherwise>
+                                    </j:choose>
+                                  </tr>
+                                </j:forEach>
+                              </tbody>
+                            </table>
+                          </div>
+                        </j:forEach>
+                      </div>
+                    </j:otherwise>
+                  </j:choose>
+                </j:otherwise>
+              </j:choose>
+            </div>
+          </j:forEach>
+        </div>
+      </j:if>
     </l:main-panel>
   </l:layout>
 </j:jelly>

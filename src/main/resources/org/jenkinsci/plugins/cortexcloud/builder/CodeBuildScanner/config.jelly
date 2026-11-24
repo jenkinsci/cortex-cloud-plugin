@@ -1,0 +1,74 @@
+<?jelly escape-by-default='true'?>
+<!--
+  Build-step configuration form for "Scan code with Cortex Cloud".
+  Field names must match the @DataBoundSetter properties. Longer help lives in help-<field>.html.
+-->
+<j:jelly xmlns:j="jelly:core" xmlns:f="/lib/form">
+
+  <f:entry title="Directory" field="directory"
+           description="Directory to scan, relative to the workspace. Supports environment variables.">
+    <f:textbox default="."/>
+  </f:entry>
+
+  <f:entry title="Upload mode" field="uploadMode">
+    <f:select default="upload"/>
+  </f:entry>
+
+  <f:entry title="Fail build on severity" field="severityThreshold"
+           description="Fail the build if any IaC, secrets, SCA or license finding is at or above this severity. 'None' reports findings without failing the build.">
+    <!-- Same Severity values as the image step; only the NONE label differs (code scans have no exit-code gating). -->
+    <f:enum>
+      <j:choose>
+        <j:when test="${it.name() == 'NONE'}">None (report only)</j:when>
+        <j:otherwise>${it.displayName}</j:otherwise>
+      </j:choose>
+    </f:enum>
+  </f:entry>
+
+  <f:advanced>
+    <f:entry title="Repository ID" field="repoId"
+             description="Format owner/repo. Blank: taken from the Git remote URL, or jenkins/&amp;lt;job name&amp;gt; if there is none.">
+      <f:textbox/>
+    </f:entry>
+
+    <f:entry title="Branch" field="branch"
+             description="Blank: taken from CHANGE_BRANCH (pull request builds; BRANCH_NAME, PR-&amp;lt;number&amp;gt;, for a pull request from a fork), BRANCH_NAME, GIT_BRANCH, or the git checkout. Required to upload results.">
+      <f:textbox/>
+    </f:entry>
+
+    <f:entry title="Frameworks" field="frameworks"
+             description="Comma-separated, for example TERRAFORM,SECRETS,SCA. Blank: all frameworks.">
+      <f:textbox/>
+    </f:entry>
+
+    <f:entry title="Skip frameworks" field="skipFrameworks"
+             description="Comma-separated, same values as Frameworks. Blank: none skipped.">
+      <f:textbox/>
+    </f:entry>
+
+    <f:entry title="Skip path" field="skipPath"
+             description="One file or directory to exclude, relative to the scan directory. Blank: nothing excluded.">
+      <f:textbox/>
+    </f:entry>
+
+    <f:entry title="Timeout (seconds)" field="timeout"
+             description="Passed to the CLI as --timeout. 0 uses the CLI default (15 minutes).">
+      <f:number/>
+    </f:entry>
+
+    <f:entry title="Fail build on threshold breach" field="failBuildOnPolicyViolation"
+             description="Checked (default): findings at or above the threshold fail the build. Unchecked: the build is marked unstable. Scan errors always fail.">
+      <f:checkbox default="true"/>
+    </f:entry>
+
+    <f:entry title="Fail build if results can't be parsed" field="failOnUnparseableResults"
+             description="When checked (default) and a severity threshold is set, the build fails if the report is missing or can't be parsed, if finding counts are unknown, or if findings have an unrecognized severity, even when 'Fail build on threshold breach' is unchecked. Uncheck to only warn.">
+      <f:checkbox default="true"/>
+    </f:entry>
+
+    <f:entry title="Keep JSON report" field="keepReport">
+      <f:checkbox/>
+    </f:entry>
+  </f:advanced>
+
+</j:jelly>
