@@ -75,6 +75,28 @@ class FakeCliEndToEndTest {
         c.setApiBaseUrl("https://api-test.example.invalid");
         c.setApiKey(Secret.fromString("fake-api-key-123"));
         c.setApiKeyId("7");
+        clearInheritedScmEnv();
+    }
+
+    /**
+     * Test builds inherit the test JVM's environment. On a multibranch CI (ci.jenkins.io sets BRANCH_NAME=PR-n,
+     * CHANGE_ID, ...) that would decide the branch and repository before the git checkout or the step does.
+     * An empty value in a global node property removes the variable from every build.
+     */
+    private void clearInheritedScmEnv() throws Exception {
+        EnvironmentVariablesNodeProperty clear = new EnvironmentVariablesNodeProperty();
+        for (String name : List.of(
+                RepoInfo.ENV_BRANCH_NAME,
+                RepoInfo.ENV_GIT_BRANCH,
+                RepoInfo.ENV_GIT_URL,
+                RepoInfo.ENV_CHANGE_ID,
+                RepoInfo.ENV_CHANGE_BRANCH,
+                RepoInfo.ENV_CHANGE_FORK,
+                "CHANGE_TARGET",
+                "CHANGE_URL")) {
+            clear.getEnvVars().put(name, "");
+        }
+        j.jenkins.getGlobalNodeProperties().add(clear);
     }
 
     /** Writes an executable fake CLI and points the global CLI path at it. */
