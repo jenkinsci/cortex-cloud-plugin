@@ -471,10 +471,10 @@ class ScanResultActionTest {
         medium.setUnstable(true);
         assertEquals("UNSTABLE: 7 findings at or above MEDIUM", medium.getStatusLabel());
         assertEquals("UNSTABLE: 7 at or above MEDIUM", medium.getSummaryLabel());
-        // Failed only on unrecognized severities.
-        CodeScanReport unknown = new CodeScanReport(1, "/ws", "o/r", null, "upload", "CRITICAL", 0, false, null, null);
+        // Unknown severities alone do not fail the scan.
+        CodeScanReport unknown = new CodeScanReport(1, "/ws", "o/r", null, "upload", "CRITICAL", 0, true, r, null);
         unknown.setUnevaluatedCount(2);
-        assertEquals("FAILED: 2 with an unrecognized severity", unknown.getStatusLabel());
+        assertEquals("PASSED", unknown.getStatusLabel());
         // Errors: short message without prefix and exit code; the build page says ERROR.
         CodeScanReport err = new CodeScanReport(
                 1,

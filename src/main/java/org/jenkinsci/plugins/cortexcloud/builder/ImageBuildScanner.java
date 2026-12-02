@@ -77,6 +77,12 @@ public class ImageBuildScanner extends AbstractBuildScanner {
      */
     private Severity severityThreshold = Severity.NONE;
 
+    /**
+     * When true (default), a tenant policy violation (CLI exit 1) fails the build.
+     * Only the CLI exit-code gate: a severity-threshold breach always fails.
+     */
+    private boolean failBuildOnPolicyViolation = true;
+
     // Fields in config.jelly must match the parameter names in this constructor.
     @DataBoundConstructor
     public ImageBuildScanner(String image) {
@@ -90,6 +96,15 @@ public class ImageBuildScanner extends AbstractBuildScanner {
 
     public String getDockerHost() {
         return dockerHost;
+    }
+
+    public boolean isFailBuildOnPolicyViolation() {
+        return failBuildOnPolicyViolation;
+    }
+
+    @DataBoundSetter
+    public void setFailBuildOnPolicyViolation(boolean failBuildOnPolicyViolation) {
+        this.failBuildOnPolicyViolation = failBuildOnPolicyViolation;
     }
 
     @DataBoundSetter
@@ -235,8 +250,10 @@ public class ImageBuildScanner extends AbstractBuildScanner {
     /**
      * Applies the configured severity threshold to the parsed findings.
      *
-     * <p>Both vulnerability findings and compliance findings (malware / secrets)
-     * are evaluated against the same threshold. When the threshold is set but no
+     * <p>Vulnerability findings and compliance findings are evaluated against the
+     * same threshold, using the vulnerability severity the CLI reports
+     * ({@code xdm.vulnerability.severity}). The compliance severity is display
+     * only and is not gated. When the threshold is set but no
      * machine-readable findings could be parsed, the build fails closed (unless
      * {@link #isFailOnUnparseableResults()} has been disabled), so a critically
      * vulnerable image cannot pass green just because the CLI output could not be
@@ -288,9 +305,8 @@ public class ImageBuildScanner extends AbstractBuildScanner {
                     offending++;
                 }
             }
-            // Compliance findings (malware / secrets) are gated against the same
-            // threshold as CVEs (see finding 02); silently ignoring them would let
-            // an image with malware or a leaked credential pass the build.
+            // Compliance findings are gated on the same vulnerability severity as CVEs
+            // (see finding 02). Their compliance severity is display only.
             for (org.jenkinsci.plugins.cortexcloud.shared.Vulnerability v :
                     r.getEntityInfo().getComplianceIssues()) {
                 if (Severity.fromString(v.getSeverity()).meetsOrExceeds(threshold)) {

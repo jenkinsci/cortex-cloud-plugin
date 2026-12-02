@@ -173,7 +173,9 @@ public final class CodeScanOutputParser {
                 .guideline(str(f, "guideline"))
                 .filePath(normalizePath(str(f, "file_path"), scanDirName))
                 .lines(lines[0], lines[1])
-                .resource(str(f, "resource"))
+                // For secrets, cortexcli puts the repository asset id here (the same value for every
+                // secret in a scan). It says nothing about the finding, so it is not kept.
+                .resource(category == CodeCategory.SECRETS ? null : str(f, "resource"))
                 .description(cap(str(f, "description"), MAX_DESCRIPTION_LENGTH))
                 .commitHash(str(f, "commit_last_hash"))
                 .commitAuthor(str(f, "commit_last_author"));

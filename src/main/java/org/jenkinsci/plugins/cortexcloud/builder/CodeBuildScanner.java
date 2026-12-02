@@ -97,6 +97,13 @@ public class CodeBuildScanner extends AbstractBuildScanner {
     /** When true, a copy of the raw JSON report is kept in {@code <workspace>@tmp/cortex/}. */
     private boolean keepReport;
 
+    /**
+     * When true (default), findings at or above {@link #severityThreshold} fail the
+     * build; when false they mark it UNSTABLE. There is no tenant-policy gate in
+     * the code step (cortexcli does not report one), so this is the only gate.
+     */
+    private boolean failOnThresholdBreach = true;
+
     @DataBoundConstructor
     public CodeBuildScanner() {
         super();
@@ -174,6 +181,15 @@ public class CodeBuildScanner extends AbstractBuildScanner {
         this.severityThreshold = severityThreshold;
     }
 
+    public boolean isFailOnThresholdBreach() {
+        return failOnThresholdBreach;
+    }
+
+    @DataBoundSetter
+    public void setFailOnThresholdBreach(boolean failOnThresholdBreach) {
+        this.failOnThresholdBreach = failOnThresholdBreach;
+    }
+
     public boolean isKeepReport() {
         return keepReport;
     }
@@ -230,6 +246,39 @@ public class CodeBuildScanner extends AbstractBuildScanner {
                 + UUID.randomUUID().toString().replace("-", "").substring(0, 8) + ".json";
     }
 
+    /** Step inputs after env expansion, validation and repository/branch detection. */
+    record Inputs(
+            String mode,
+            String dir,
+            FilePath scanDir,
+            String repoId,
+            String repoUrl,
+            String branch,
+            String frameworks,
+            String skipFrameworks,
+            String skipPath,
+            Severity threshold) {}
+
+    /** How a completed scan ends the step: the build result and the line to log or abort with. */
+    record GateDecision(boolean passed, boolean unstable, String breach) {
+        /** @return true when the step must abort the build. */
+        boolean fails() {
+            return !passed && !unstable;
+        }
+    }
+
+    /**
+     * Gating rules for a completed scan (no CLI error): findings at or above the
+     * threshold fail the build, or mark it UNSTABLE when {@code failOnThresholdBreach}
+     * is false. Findings with an unknown or empty severity never gate.
+     */
+    static GateDecision gate(
+            CodeScanOutcome outcome, Severity threshold, String repoId, boolean failOnThresholdBreach) {
+        String breach = outcome.breachMessage(threshold, repoId);
+        boolean passed = breach == null;
+        return new GateDecision(passed, !passed && !failOnThresholdBreach, breach);
+    }
+
     @Override
     public void perform(
             @NonNull Run<?, ?> run,
@@ -248,7 +297,50 @@ public class CodeBuildScanner extends AbstractBuildScanner {
         // the run environment so GIT_* from either source is used. Same merge as
         // the environment the CLI process gets (Scanner.mergeEnv).
         EnvVars all = Scanner.mergeEnv(run.getEnvironment(listener), env);
+        Inputs in = resolve(all, workspace, launcher, listener);
+        FilePath cortexTmp = prepareReportDir(workspace);
 
+        // The action is attached here, after the checks above, and every path below records a report,
+        // so a build never shows an empty results page.
+        ScanResultAction action = ScanResultAction.forRun(run);
+        int index = action.reserveCodeIndex();
+        CodeScanOutcome outcome =
+                runScan(run, workspace, env, launcher, listener, config, in, cortexTmp, action, index);
+        for (String w : outcome.getWarnings()) {
+            listener.getLogger().println("[Cortex] WARNING: " + w);
+        }
+
+        if (outcome.isError()) {
+            action.addCodeReport(
+                    newReport(index, in, outcome.getExitCode(), false, outcome, outcome.getErrorMessage()));
+            // Errors always fail the build: there are no results to trust.
+            throw new AbortException(outcome.getErrorMessage());
+        }
+
+        listener.getLogger().println("[Cortex] " + outcome.consoleSummary().replace("\n", "\n[Cortex] "));
+        // Findings with an unknown or empty severity are not a breach: they are reported, never gated.
+        int unevaluated = outcome.unevaluated(in.threshold());
+        if (unevaluated > 0) {
+            listener.getLogger().println("[Cortex] WARNING: " + CodeScanOutcome.unevaluatedMessage(unevaluated));
+        }
+
+        GateDecision decision = gate(outcome, in.threshold(), in.repoId(), isFailOnThresholdBreach());
+        record(action, index, in, outcome, decision, unevaluated);
+
+        if (decision.fails()) {
+            throw new AbortException(decision.breach());
+        }
+        if (decision.unstable()) {
+            listener.getLogger()
+                    .println("[Cortex] " + decision.breach()
+                            + " (marking the build UNSTABLE: failOnThresholdBreach is false)");
+            run.setResult(Result.UNSTABLE);
+        }
+    }
+
+    /** Expands, validates and detects every step input. Aborts before the CLI runs on any bad value. */
+    private Inputs resolve(EnvVars all, FilePath workspace, Launcher launcher, TaskListener listener)
+            throws IOException, InterruptedException {
         String mode = normalizeUploadMode(all.expand(getUploadMode()));
         if (mode == null) {
             abort("Cortex: uploadMode must be one of " + String.join(", ", UPLOAD_MODES) + " (got '"
@@ -256,19 +348,7 @@ public class CodeBuildScanner extends AbstractBuildScanner {
         }
 
         String dir = all.expand(getDirectory());
-        String dirError = checkRelativeDirectory(dir);
-        if (dirError != null) {
-            abort("Cortex: " + dirError + " (got '" + dir + "')");
-        }
-        FilePath scanDir = workspace.child(dir);
-        if (!isInside(workspace, scanDir) || !scanDir.act(new RealPathInside(workspace.getRemote()))) {
-            // The second check resolves symlinks on the agent, so a link that points
-            // outside the workspace is rejected too.
-            abort("Cortex: the code scan directory must be inside the workspace (got '" + dir + "')");
-        }
-        if (!scanDir.isDirectory()) {
-            abort("Cortex: code scan directory does not exist: " + scanDir.getRemote());
-        }
+        FilePath scanDir = resolveScanDir(workspace, dir);
 
         // Git metadata of the scanned directory fills in what the env does not
         // provide (a Pipeline git step does not set env.GIT_BRANCH / GIT_URL).
@@ -302,27 +382,61 @@ public class CodeBuildScanner extends AbstractBuildScanner {
                     : " Several branches point at this commit: " + String.join(", ", br.getCandidates()) + ".";
             abort("Cortex: " + RepoInfo.BRANCH_REQUIRED_MESSAGE + several);
         }
+
         String frameworksValue = expandOrNull(frameworks, all);
         String skipFrameworksValue = expandOrNull(skipFrameworks, all);
         String skipPathValue = expandOrNull(skipPath, all);
-        String optionError = checkNoLeadingDash("frameworks", frameworksValue, true);
-        if (optionError == null) {
-            optionError = checkNoLeadingDash("skipFrameworks", skipFrameworksValue, true);
-        }
-        if (optionError == null) {
-            optionError = checkNoLeadingDash("skipPath", skipPathValue, false);
-        }
-        if (optionError == null) {
-            optionError = checkNoLeadingDash("repoId", resolvedRepoId, false);
-        }
-        if (optionError == null) {
-            optionError = checkNoLeadingDash("branch", resolvedBranch, false);
-        }
+        String optionError = firstNonNull(
+                checkNoLeadingDash("frameworks", frameworksValue, true),
+                checkNoLeadingDash("skipFrameworks", skipFrameworksValue, true),
+                checkNoLeadingDash("skipPath", skipPathValue, false),
+                checkNoLeadingDash("repoId", resolvedRepoId, false),
+                checkNoLeadingDash("branch", resolvedBranch, false));
         if (optionError != null) {
             abort("Cortex: " + optionError);
         }
-        Severity threshold = getSeverityThreshold();
+        return new Inputs(
+                mode,
+                dir,
+                scanDir,
+                resolvedRepoId,
+                repoUrl,
+                resolvedBranch,
+                frameworksValue,
+                skipFrameworksValue,
+                skipPathValue,
+                getSeverityThreshold());
+    }
 
+    private static String firstNonNull(String... values) {
+        for (String v : values) {
+            if (v != null) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    /** @return the scan directory, after checking it is a directory inside the workspace (symlinks resolved). */
+    private static FilePath resolveScanDir(FilePath workspace, String dir) throws IOException, InterruptedException {
+        String dirError = checkRelativeDirectory(dir);
+        if (dirError != null) {
+            abort("Cortex: " + dirError + " (got '" + dir + "')");
+        }
+        FilePath scanDir = workspace.child(dir);
+        if (!isInside(workspace, scanDir) || !scanDir.act(new RealPathInside(workspace.getRemote()))) {
+            // The second check resolves symlinks on the agent, so a link that points
+            // outside the workspace is rejected too.
+            abort("Cortex: the code scan directory must be inside the workspace (got '" + dir + "')");
+        }
+        if (!scanDir.isDirectory()) {
+            abort("Cortex: code scan directory does not exist: " + scanDir.getRemote());
+        }
+        return scanDir;
+    }
+
+    /** @return {@code <workspace>@tmp/cortex}, created, after checking it does not resolve outside {@code @tmp}. */
+    private static FilePath prepareReportDir(FilePath workspace) throws IOException, InterruptedException {
         FilePath tempDir = WorkspaceList.tempDir(workspace);
         if (tempDir == null) {
             abort("Cortex: cannot determine a temporary directory for workspace " + workspace.getRemote());
@@ -335,11 +449,25 @@ public class CodeBuildScanner extends AbstractBuildScanner {
             abort("Cortex: not running the code scan: " + cortexTmp.getRemote() + " resolves outside "
                     + tempDir.getRemote() + ". Remove the symbolic link and run the build again.");
         }
+        return cortexTmp;
+    }
 
-        // The action is attached here, after the checks above, and every path below records a report,
-        // so a build never shows an empty results page.
-        ScanResultAction action = ScanResultAction.forRun(run);
-        int index = action.reserveCodeIndex();
+    /**
+     * Runs the CLI. When it ends with an exception, an error report is recorded
+     * before the exception is rethrown, so the results page always shows the scan.
+     */
+    private CodeScanOutcome runScan(
+            Run<?, ?> run,
+            FilePath workspace,
+            EnvVars stepEnv,
+            Launcher launcher,
+            TaskListener listener,
+            Config config,
+            Inputs in,
+            FilePath cortexTmp,
+            ScanResultAction action,
+            int index)
+            throws IOException, InterruptedException {
         String reportName = reportFileName(run.getNumber(), index);
         FilePath reportFile = cortexTmp.child(reportName);
         FilePath keepCopy = keepReport ? cortexTmp.child(KEPT_REPORT_PREFIX + reportName) : null;
@@ -350,50 +478,32 @@ public class CodeBuildScanner extends AbstractBuildScanner {
                 launcher,
                 listener,
                 config,
-                scanDir,
+                in.scanDir(),
                 reportFile,
-                resolvedRepoId,
-                repoUrl,
-                resolvedBranch,
-                mode,
-                frameworksValue,
-                skipFrameworksValue,
-                skipPathValue,
+                in.repoId(),
+                in.repoUrl(),
+                in.branch(),
+                in.mode(),
+                in.frameworks(),
+                in.skipFrameworks(),
+                in.skipPath(),
                 timeoutSecondsOrNull());
-        scanner.withStepEnv(env);
+        scanner.withStepEnv(stepEnv);
 
         // failOnUnparseableResults=false turns "threshold set but no usable report"
         // into a warning; CLI crashes and errors still fail the build.
-        Severity missingReportGate = isFailOnUnparseableResults() ? threshold : Severity.NONE;
-
-        CodeScanOutcome outcome;
+        Severity missingReportGate = isFailOnUnparseableResults() ? in.threshold() : Severity.NONE;
+        String prefix = "Cortex: code scan of " + in.repoId();
         try {
-            outcome = scanner.scan(missingReportGate, keepCopy);
+            return scanner.scan(missingReportGate, keepCopy);
         } catch (InterruptedException e) {
-            action.addCodeReport(errorReport(
-                    index,
-                    scanDir,
-                    dir,
-                    resolvedRepoId,
-                    resolvedBranch,
-                    mode,
-                    threshold,
-                    "Cortex: code scan of " + resolvedRepoId + " was interrupted"));
+            action.addCodeReport(errorReport(index, in, prefix + " was interrupted"));
             throw e;
         } catch (AbortException e) {
-            action.addCodeReport(
-                    errorReport(index, scanDir, dir, resolvedRepoId, resolvedBranch, mode, threshold, e.getMessage()));
+            action.addCodeReport(errorReport(index, in, e.getMessage()));
             throw e;
         } catch (RuntimeException e) {
-            action.addCodeReport(errorReport(
-                    index,
-                    scanDir,
-                    dir,
-                    resolvedRepoId,
-                    resolvedBranch,
-                    mode,
-                    threshold,
-                    "Cortex: code scan of " + resolvedRepoId + " failed: " + CortexErrors.describe(e)));
+            action.addCodeReport(errorReport(index, in, prefix + " failed: " + CortexErrors.describe(e)));
             throw e;
         } catch (IOException e) {
             if (config.isDebug()) {
@@ -403,56 +513,21 @@ public class CodeBuildScanner extends AbstractBuildScanner {
             if (message == null || "null".equalsIgnoreCase(message)) {
                 message = CortexErrors.describe(e);
             }
-            String full = "Cortex: code scan of " + resolvedRepoId + " failed: " + message;
-            action.addCodeReport(
-                    errorReport(index, scanDir, dir, resolvedRepoId, resolvedBranch, mode, threshold, full));
+            String full = prefix + " failed: " + message;
+            action.addCodeReport(errorReport(index, in, full));
             throw new AbortException(full);
         }
-        for (String w : outcome.getWarnings()) {
-            listener.getLogger().println("[Cortex] WARNING: " + w);
-        }
+    }
 
-        if (outcome.isError()) {
-            CodeScanReport errReport = new CodeScanReport(
-                    index,
-                    scanDir.getRemote(),
-                    resolvedRepoId,
-                    resolvedBranch,
-                    mode,
-                    threshold.name(),
-                    outcome.getExitCode(),
-                    false,
-                    null,
-                    outcome.getErrorMessage());
-            errReport.setRelativeDirectory(dir);
-            action.addCodeReport(errReport);
-            // Errors always fail the build: there are no results to trust.
-            throw new AbortException(outcome.getErrorMessage());
-        }
-
-        listener.getLogger().println("[Cortex] " + outcome.consoleSummary().replace("\n", "\n[Cortex] "));
-
-        int unevaluated = outcome.unevaluated(threshold);
-        // With failOnUnparseableResults, findings that cannot be compared with the threshold fail the build.
-        boolean unevaluatedFails = unevaluated > 0 && isFailOnUnparseableResults();
-        if (unevaluated > 0 && !unevaluatedFails) {
-            listener.getLogger().println("[Cortex] WARNING: " + CodeScanOutcome.unevaluatedMessage(unevaluated));
-        }
-
-        String breach = outcome.breachMessage(threshold, resolvedRepoId);
-        boolean passed = breach == null && !unevaluatedFails;
-        CodeScanReport report = new CodeScanReport(
-                index,
-                scanDir.getRemote(),
-                resolvedRepoId,
-                resolvedBranch,
-                mode,
-                threshold.name(),
-                outcome.getExitCode(),
-                passed,
-                outcome.getResult(),
-                null);
-        report.setRelativeDirectory(dir);
+    /** Adds the report of a completed scan, with its notices and gating result, to the build. */
+    private static void record(
+            ScanResultAction action,
+            int index,
+            Inputs in,
+            CodeScanOutcome outcome,
+            GateDecision decision,
+            int unevaluated) {
+        CodeScanReport report = newReport(index, in, outcome.getExitCode(), decision.passed(), outcome, null);
         boolean scaSkipped = CliNotices.isScaSkippedForNode(outcome.getStdout());
         List<String> notices = new ArrayList<>();
         if (scaSkipped) {
@@ -462,53 +537,40 @@ public class CodeBuildScanner extends AbstractBuildScanner {
         report.setNotices(notices);
         report.setScaSkipped(scaSkipped);
         report.setUnevaluatedCount(unevaluated);
-        report.setUnstable(!passed && !unevaluatedFails && !isFailBuildOnPolicyViolation());
+        report.setUnstable(decision.unstable());
         action.addCodeReport(report);
+    }
 
-        if (!passed) {
-            if (unevaluatedFails) {
-                if (breach != null) {
-                    listener.getLogger().println("[Cortex] " + breach);
-                }
-                throw new AbortException(CodeScanOutcome.unrecognizedFailureMessage(unevaluated));
-            }
-            if (isFailBuildOnPolicyViolation()) {
-                throw new AbortException(breach);
-            }
-            listener.getLogger()
-                    .println("[Cortex] " + breach
-                            + " (marking the build UNSTABLE: failBuildOnPolicyViolation is false)");
-            run.setResult(Result.UNSTABLE);
-        }
+    private static CodeScanReport newReport(
+            int index, Inputs in, int exitCode, boolean passed, CodeScanOutcome outcome, String errorMessage) {
+        CodeScanReport r = new CodeScanReport(
+                index,
+                in.scanDir().getRemote(),
+                in.repoId(),
+                in.branch(),
+                in.mode(),
+                in.threshold().name(),
+                exitCode,
+                passed,
+                errorMessage == null && outcome != null ? outcome.getResult() : null,
+                errorMessage);
+        r.setRelativeDirectory(in.dir());
+        return r;
     }
 
     /** Exit code recorded when the step failed before the CLI returned one. */
     static final int NO_EXIT_CODE = -1;
 
     /** Error report for a scan that ended before the CLI produced an outcome. */
-    private static CodeScanReport errorReport(
-            int index,
-            FilePath scanDir,
-            String dir,
-            String repoId,
-            String branch,
-            String mode,
-            Severity threshold,
-            String message) {
+    private static CodeScanReport errorReport(int index, Inputs in, String message) {
         String m = Util.fixEmptyAndTrim(message);
-        CodeScanReport r = new CodeScanReport(
+        return newReport(
                 index,
-                scanDir.getRemote(),
-                repoId,
-                branch,
-                mode,
-                threshold.name(),
+                in,
                 NO_EXIT_CODE,
                 false,
                 null,
-                m == null ? "Cortex: code scan of " + repoId + " failed" : m);
-        r.setRelativeDirectory(dir);
-        return r;
+                m == null ? "Cortex: code scan of " + in.repoId() + " failed" : m);
     }
 
     /**

@@ -5,7 +5,7 @@
   Every href built from CLI output goes through SafeUrl (http/https only).
   Code scan tabs are CSS-only (radio + :checked): no JavaScript, CSP-safe.
 -->
-<j:jelly xmlns:j="jelly:core" xmlns:l="/lib/layout" xmlns:st="jelly:stapler">
+<j:jelly xmlns:j="jelly:core" xmlns:l="/lib/layout" xmlns:st="jelly:stapler" xmlns:cx="/lib/cortexcloud">
   <l:layout title="Cortex Cloud Scan">
     <l:header>
       <link rel="stylesheet" type="text/css" href="${rootURL}${it.cssPath}"/>
@@ -29,10 +29,7 @@
                   <tr>
                     <th scope="row">Status</th>
                     <td>
-                      <j:choose>
-                        <j:when test="${img.passed}"><span class="cx-status-pass">PASSED</span></j:when>
-                        <j:otherwise><span class="cx-status-fail">${img.statusLabel}</span></j:otherwise>
-                      </j:choose>
+                      <span class="${img.statusClass}">${img.statusLabel}</span>
                     </td>
                   </tr>
                   <tr>
@@ -49,11 +46,14 @@
               <j:choose>
                 <j:when test="${img.hasResult()}">
                   <div class="cx-banner">
-                    <b>${img.vulnerabilityCount} vulnerabilities</b>
+                    <b>${img.findingCount} findings</b>
                     <span class="cx-chip cx-sev-critical">Critical ${img.criticalCount}</span>
                     <span class="cx-chip cx-sev-high">High ${img.highCount}</span>
                     <span class="cx-chip cx-sev-medium">Medium ${img.mediumCount}</span>
                     <span class="cx-chip cx-sev-low">Low ${img.lowCount}</span>
+                    <j:if test="${img.unknownCount > 0}">
+                      <span class="cx-chip cx-sev-unknown">Unknown ${img.unknownCount}</span>
+                    </j:if>
                     <j:if test="${!empty(img.consoleUrl)}">
                       <a class="cx-open" href="${img.consoleUrl}" target="_blank" rel="noopener noreferrer">Open in Cortex Cloud</a>
                     </j:if>
@@ -70,20 +70,13 @@
                             <th>CVSS</th>
                             <th>Package</th>
                             <th>Version</th>
-                            <th>Status</th>
+                            <th>Fix status</th>
                           </tr>
                         </thead>
                         <tbody>
                           <j:forEach var="v" items="${img.vulnerabilities}">
                             <tr>
-                              <td>
-                                <j:choose>
-                                  <j:when test="${v.validCve}">
-                                    <a href="${v.safeLink}" target="_blank" rel="noopener noreferrer">${v.cve}</a>
-                                  </j:when>
-                                  <j:otherwise>${v.cve}</j:otherwise>
-                                </j:choose>
-                              </td>
+                              <td><cx:findingLink text="${v.cve}" href="${v.safeLink}" link="${v.validCve}"/></td>
                               <td class="cx-nowrap" data="${v.severityLevel.ordinal()}"><span class="cx-chip cx-sev-${v.severityClass}">${v.severityLabel}</span></td>
                               <td>${v.cvss}</td>
                               <td>${v.packageName}</td>
@@ -123,7 +116,7 @@
                                 ${c.title}
                                 <j:if test="${!empty(c.ruleName) and c.ruleName != c.title}"><div class="cx-muted">${c.ruleName}</div></j:if>
                               </td>
-                              <j:if test="${cSev}"><td>${c.displaySeverity}</td></j:if>
+                              <j:if test="${cSev}"><td class="cx-nowrap" data="${c.displaySeverityLevel.ordinal()}"><span class="cx-chip cx-sev-${c.displaySeverityClass}">${c.displaySeverityLabel}</span></td></j:if>
                               <j:if test="${cCat}"><td>${c.category}</td></j:if>
                               <td>${c.description}</td>
                             </tr>
@@ -170,11 +163,7 @@
                   <tr>
                     <th scope="row">Status</th>
                     <td>
-                      <j:choose>
-                        <j:when test="${cs.passed}"><span class="cx-status-pass">PASSED</span></j:when>
-                        <j:when test="${cs.unstable}"><span class="cx-status-unstable">${cs.statusLabel}</span></j:when>
-                        <j:otherwise><span class="cx-status-fail">${cs.statusLabel}</span></j:otherwise>
-                      </j:choose>
+                      <span class="${cs.statusClass}">${cs.statusLabel}</span>
                     </td>
                   </tr>
                   <tr>
@@ -263,73 +252,57 @@
                               <p class="cx-truncated">Showing the first ${tab.shownCount} of ${tab.count} findings. Open the scan in Cortex Cloud for the full list.</p>
                             </j:if>
                             <table class="jenkins-table sortable cx-table cx-findings">
+                              <!-- Header and cells loop over the same tab.columns (CodeScanReport.Tab#getColumns). -->
                               <thead>
-                                <j:choose>
-                                  <j:when test="${tab.sca}">
-                                    <tr><th>Severity</th><th>CVE</th><th>Package</th><j:if test="${tab.hasFixedIn}"><th>Fixed in</th></j:if><j:if test="${tab.hasCvss}"><th>CVSS</th></j:if><j:if test="${tab.hasKev}"><th>KEV</th></j:if><th>File</th></tr>
-                                  </j:when>
-                                  <j:when test="${tab.license}">
-                                    <tr><th>Severity</th><th>License</th><th>Package</th><th>Title</th><th>File</th></tr>
-                                  </j:when>
-                                  <j:when test="${tab.secrets}">
-                                    <tr><th>Severity</th><th>Title</th><th>File:Line</th><j:if test="${tab.hasCommit}"><th>Commit</th></j:if></tr>
-                                  </j:when>
-                                  <j:otherwise>
-                                    <tr><th>Severity</th><th>Title</th><j:if test="${tab.hasResource}"><th>Resource</th></j:if><th>File:Line</th><j:if test="${tab.hasType}"><th>Type</th></j:if></tr>
-                                  </j:otherwise>
-                                </j:choose>
+                                <tr><j:forEach var="col" items="${tab.columns}"><th>${col.header}</th></j:forEach></tr>
                               </thead>
                               <tbody>
                                 <j:forEach var="f" items="${tab.findings}">
                                   <tr>
-                                    <td class="cx-nowrap" data="${f.severityLevel.ordinal()}"><span class="cx-chip cx-sev-${f.severityClass}">${f.severity}</span></td>
-                                    <j:choose>
-                                      <j:when test="${tab.sca}">
-                                        <td class="cx-mono cx-nowrap">
-                                          <j:choose>
-                                            <j:when test="${f.guidelineLink}">
-                                              <a href="${f.guidelineUrl}" target="_blank" rel="noopener noreferrer">${f.cve}</a>
-                                            </j:when>
-                                            <j:otherwise>${f.cve}</j:otherwise>
-                                          </j:choose>
-                                        </td>
-                                        <td class="cx-nowrap">${f.packageName}<div class="cx-muted">${f.packageVersion}</div></td>
-                                        <j:if test="${tab.hasFixedIn}"><td class="cx-mono cx-nowrap">${f.fixedIn}</td></j:if>
-                                        <j:if test="${tab.hasCvss}"><td class="cx-nowrap" data="${f.cvssScore}">${f.cvss}</td></j:if>
-                                        <j:if test="${tab.hasKev}">
+                                    <j:forEach var="col" items="${tab.columns}">
+                                      <j:choose>
+                                        <j:when test="${col.id == 'severity'}">
+                                          <td class="cx-nowrap" data="${f.severityLevel.ordinal()}"><span class="cx-chip cx-sev-${f.severityClass}">${f.severity}</span></td>
+                                        </j:when>
+                                        <j:when test="${col.id == 'cve'}">
+                                          <td class="cx-mono cx-nowrap"><cx:findingLink text="${f.cve}" href="${f.guidelineUrl}" link="${f.guidelineLink}"/></td>
+                                        </j:when>
+                                        <j:when test="${col.id == 'license'}">
+                                          <td class="cx-nowrap">${f.license}</td>
+                                        </j:when>
+                                        <j:when test="${col.id == 'package'}">
+                                          <td class="cx-nowrap">${f.packageName}<div class="cx-muted">${f.packageVersion}</div></td>
+                                        </j:when>
+                                        <j:when test="${col.id == 'title' and tab.license}">
+                                          <td><cx:findingLink text="${f.title}" href="${f.guidelineUrl}" link="${f.guidelineLink}"/></td>
+                                        </j:when>
+                                        <j:when test="${col.id == 'title'}">
+                                          <td class="cx-title">
+                                            <cx:findingLink text="${f.displayTitle}" href="${f.guidelineUrl}" link="${f.guidelineLink}"/>
+                                            <j:if test="${tab.iac and !empty(f.checkId)}"><div class="cx-muted cx-mono">${f.checkId}</div></j:if>
+                                          </td>
+                                        </j:when>
+                                        <j:when test="${col.id == 'resource'}">
+                                          <td class="cx-mono cx-resource" title="${f.resource}">${f.resource}</td>
+                                        </j:when>
+                                        <j:when test="${col.id == 'fixed_in'}">
+                                          <td class="cx-mono cx-nowrap">${f.fixedIn}</td>
+                                        </j:when>
+                                        <j:when test="${col.id == 'cvss'}">
+                                          <td class="cx-nowrap" data="${f.cvssScore}">${f.cvss}</td>
+                                        </j:when>
+                                        <j:when test="${col.id == 'kev'}">
                                           <td class="cx-nowrap">
                                             <j:choose>
                                               <j:when test="${f.kevFlag}"><span class="cx-badge cx-badge-kev">KEV</span></j:when>
                                               <j:otherwise><span class="cx-muted">-</span></j:otherwise>
                                             </j:choose>
                                           </td>
-                                        </j:if>
-                                        <td class="cx-mono cx-nowrap">${f.fileLocation}</td>
-                                      </j:when>
-                                      <j:when test="${tab.license}">
-                                        <td class="cx-nowrap">${f.license}</td>
-                                        <td class="cx-nowrap">${f.packageName}<div class="cx-muted">${f.packageVersion}</div></td>
-                                        <td>
-                                          <j:choose>
-                                            <j:when test="${f.guidelineLink}">
-                                              <a href="${f.guidelineUrl}" target="_blank" rel="noopener noreferrer">${f.title}</a>
-                                            </j:when>
-                                            <j:otherwise>${f.title}</j:otherwise>
-                                          </j:choose>
-                                        </td>
-                                        <td class="cx-mono cx-nowrap">${f.fileLocation}</td>
-                                      </j:when>
-                                      <j:when test="${tab.secrets}">
-                                        <td class="cx-title">
-                                          <j:choose>
-                                            <j:when test="${f.guidelineLink}">
-                                              <a href="${f.guidelineUrl}" target="_blank" rel="noopener noreferrer">${f.displayTitle}</a>
-                                            </j:when>
-                                            <j:otherwise>${f.displayTitle}</j:otherwise>
-                                          </j:choose>
-                                        </td>
-                                        <td class="cx-mono cx-nowrap">${f.fileLocation}</td>
-                                        <j:if test="${tab.hasCommit}">
+                                        </j:when>
+                                        <j:when test="${col.id == 'file' or col.id == 'file_line'}">
+                                          <td class="cx-mono cx-nowrap">${f.fileLocation}</td>
+                                        </j:when>
+                                        <j:when test="${col.id == 'commit'}">
                                           <td class="cx-nowrap">
                                             <j:choose>
                                               <j:when test="${f.hasCommit}">
@@ -339,23 +312,12 @@
                                               <j:otherwise><span class="cx-muted">-</span></j:otherwise>
                                             </j:choose>
                                           </td>
-                                        </j:if>
-                                      </j:when>
-                                      <j:otherwise>
-                                        <td class="cx-title">
-                                          <j:choose>
-                                            <j:when test="${f.guidelineLink}">
-                                              <a href="${f.guidelineUrl}" target="_blank" rel="noopener noreferrer">${f.displayTitle}</a>
-                                            </j:when>
-                                            <j:otherwise>${f.displayTitle}</j:otherwise>
-                                          </j:choose>
-                                          <j:if test="${!empty(f.checkId)}"><div class="cx-muted cx-mono">${f.checkId}</div></j:if>
-                                        </td>
-                                        <j:if test="${tab.hasResource}"><td class="cx-mono cx-resource" title="${f.resource}">${f.resource}</td></j:if>
-                                        <td class="cx-mono cx-nowrap">${f.fileLocation}</td>
-                                        <j:if test="${tab.hasType}"><td class="cx-nowrap"><j:if test="${!empty(f.checkType)}"><span class="cx-badge">${f.checkType}</span></j:if></td></j:if>
-                                      </j:otherwise>
-                                    </j:choose>
+                                        </j:when>
+                                        <j:when test="${col.id == 'type'}">
+                                          <td class="cx-nowrap"><j:if test="${!empty(f.checkType)}"><span class="cx-badge">${f.checkType}</span></j:if></td>
+                                        </j:when>
+                                      </j:choose>
+                                    </j:forEach>
                                   </tr>
                                 </j:forEach>
                               </tbody>

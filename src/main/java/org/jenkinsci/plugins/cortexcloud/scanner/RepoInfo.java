@@ -486,8 +486,8 @@ public final class RepoInfo {
     /**
      * Resolves the repository URL: {@code GIT_URL}, else
      * {@code git config --get remote.origin.url} in the scanned directory. Any
-     * user-info (for example {@code user:token@}) is removed before the value is
-     * returned, so it is safe to log and send.
+     * user-info (for example {@code user:token@}), query and fragment are removed
+     * before the value is returned, so it is safe to log and send.
      *
      * <p>When the URL is set but its user-info cannot be removed with confidence
      * (see {@link #stripUserInfo(String)}), the result has a {@code null} value
@@ -609,9 +609,13 @@ public final class RepoInfo {
      * <p>{@code ssh://git@host/...} is treated like any other user-info and
      * becomes {@code ssh://host/...}; the git user name is not needed by the
      * tenant. scp-like {@code git@host:path} has no secret and is returned
-     * unchanged.</p>
+     * unchanged, apart from the query and fragment.</p>
      *
-     * @return the URL without user-info, or {@code null} when it cannot be
+     * <p>The query and fragment are removed too ({@code https://host/o/r.git?token=x}
+     * becomes {@code https://host/o/r.git}): a repository URL does not need them,
+     * and they can carry a token.</p>
+     *
+     * @return the URL without user-info, query or fragment, or {@code null} when it cannot be
      *         sanitized with confidence: what is left of the authority is not a
      *         plain {@code host[:port]} (for example {@code https://u:a/b@host},
      *         where the password holds a {@code /}), or the first path segment
@@ -625,12 +629,12 @@ public final class RepoInfo {
         }
         Matcher m = URL_SCHEME.matcher(url);
         if (!m.matches()) {
-            return url;
+            return dropQueryAndFragment(url);
         }
         String scheme = m.group(1);
         String rest = m.group(2);
         if (rest.indexOf('@') < 0) {
-            return url;
+            return dropQueryAndFragment(url);
         }
         int authEnd = rest.indexOf('/');
         if (authEnd < 0) {
@@ -650,9 +654,15 @@ public final class RepoInfo {
             if (q >= 0) {
                 firstSegment = firstSegment.substring(0, q);
             }
-            return firstSegment.indexOf('@') >= 0 ? null : url;
+            return firstSegment.indexOf('@') >= 0 ? null : dropQueryAndFragment(url);
         }
-        return scheme + host + tail;
+        return scheme + host + dropQueryAndFragment(tail);
+    }
+
+    /** @return {@code s} up to its first {@code ?} or {@code #}. Only called after the user-info is gone. */
+    private static String dropQueryAndFragment(String s) {
+        int q = indexOfAny(s, '?', '#');
+        return q < 0 ? s : s.substring(0, q);
     }
 
     private static int indexOfAny(String s, char a, char b) {

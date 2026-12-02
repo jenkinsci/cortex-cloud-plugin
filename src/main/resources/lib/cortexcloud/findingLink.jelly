@@ -1,0 +1,18 @@
+<?jelly escape-by-default='true'?>
+<!--
+  Text that links to a finding's guideline when it has a safe http(s) one, else plain text.
+  The URL must already be filtered by SafeUrl (CodeFinding.getGuidelineUrl / isGuidelineLink).
+-->
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler">
+  <st:documentation>
+    <st:attribute name="text" use="required">Text to show.</st:attribute>
+    <st:attribute name="href">Guideline URL, already filtered to http(s).</st:attribute>
+    <st:attribute name="link" use="required">True when href is safe to render as a link.</st:attribute>
+  </st:documentation>
+  <j:choose>
+    <j:when test="${attrs.link}">
+      <a href="${attrs.href}" target="_blank" rel="noopener noreferrer">${attrs.text}</a>
+    </j:when>
+    <j:otherwise>${attrs.text}</j:otherwise>
+  </j:choose>
+</j:jelly>

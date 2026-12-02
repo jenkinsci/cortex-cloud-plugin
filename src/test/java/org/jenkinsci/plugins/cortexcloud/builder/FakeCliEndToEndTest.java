@@ -182,55 +182,66 @@ class FakeCliEndToEndTest {
     }
 
     @Test
-    void unknownSeverityFailsWhenThresholdSetAndFailOnUnparseable() throws Exception {
+    void unknownSeverityOnlyWarnsEvenWithFailOnUnparseable() throws Exception {
         // The CRITICAL finding becomes unknown, so nothing breaches the CRITICAL threshold.
         String json = CodeScanOutputParserTest.fixture("code-scan-upload.json")
                 .replace("\"severity\": \"CRITICAL\"", "\"severity\": \"INFO\"");
         Files.write(report.toPath(), json.getBytes(StandardCharsets.UTF_8));
         fakeCli(codeScanScript("", 0));
-        FreeStyleBuild b =
-                j.assertBuildStatus(Result.FAILURE, codeJob(Severity.CRITICAL).scheduleBuild2(0));
+        FreeStyleProject p = codeJob(Severity.CRITICAL);
+        assertTrue(p.getBuildersList().get(CodeBuildScanner.class).isFailOnUnparseableResults());
+        FreeStyleBuild b = j.buildAndAssertSuccess(p);
         j.assertLogContains(
-                "Cortex: 1 finding(s) have an unrecognized severity. Set failOnUnparseableResults to false to"
-                        + " ignore them.",
+                "[Cortex] WARNING: 1 finding(s) have an unknown severity and were not evaluated against the"
+                        + " threshold",
                 b);
         j.assertLogNotContains("at or above the CRITICAL severity threshold", b);
         CodeScanReport cs = b.getAction(ScanResultAction.class).getCodeScans().get(0);
-        assertFalse(cs.isPassed());
+        assertTrue(cs.isPassed());
         assertEquals(1, cs.getUnevaluatedCount());
         assertEquals(11, cs.getTotal());
     }
 
     @Test
-    void unknownSeverityFailsEvenWhenNotFailingOnPolicy() throws Exception {
-        reportWithUnknownSeverities(2);
+    void emptySeverityOnlyWarns() throws Exception {
+        String json = CodeScanOutputParserTest.fixture("code-scan-upload.json")
+                .replace("\"severity\": \"CRITICAL\"", "\"severity\": \"\"");
+        Files.write(report.toPath(), json.getBytes(StandardCharsets.UTF_8));
         fakeCli(codeScanScript("", 0));
-        FreeStyleProject p = codeJob(Severity.CRITICAL);
-        p.getBuildersList().get(CodeBuildScanner.class).setFailBuildOnPolicyViolation(false);
-        FreeStyleBuild b = j.assertBuildStatus(Result.FAILURE, p.scheduleBuild2(0));
-        j.assertLogContains("has 1 finding(s) at or above the CRITICAL severity threshold", b);
-        j.assertLogContains("2 finding(s) have an unrecognized severity. Set failOnUnparseableResults", b);
-        assertEquals(1, b.getAction(ScanResultAction.class).getCodeScans().size());
+        FreeStyleBuild b = j.buildAndAssertSuccess(codeJob(Severity.CRITICAL));
+        j.assertLogContains("1 finding(s) have an unknown severity", b);
+        assertEquals(
+                1, b.getAction(ScanResultAction.class).getCodeScans().get(0).getUnevaluatedCount());
     }
 
     @Test
-    void unknownSeverityWarnsWhenThresholdSetWithoutChangingOutcome() throws Exception {
+    void unknownSeverityWarnsWithoutChangingOutcome() throws Exception {
         reportWithUnknownSeverities(2);
         fakeCli(codeScanScript("", 0));
         // CRITICAL: the critical finding breaches as before; the 2 unknown ones are reported, not gated.
         FreeStyleProject p = codeJob(Severity.CRITICAL);
-        p.getBuildersList().get(CodeBuildScanner.class).setFailOnUnparseableResults(false);
         FreeStyleBuild b = j.assertBuildStatus(Result.FAILURE, p.scheduleBuild2(0));
         j.assertLogContains("has 1 finding(s) at or above the CRITICAL severity threshold", b);
         j.assertLogContains(
-                "[Cortex] WARNING: 2 finding(s) have an unrecognized severity and were not evaluated against the"
+                "[Cortex] WARNING: 2 finding(s) have an unknown severity and were not evaluated against the"
                         + " threshold",
                 b);
         CodeScanReport cs = b.getAction(ScanResultAction.class).getCodeScans().get(0);
         assertEquals(2, cs.getUnevaluatedCount());
         String page = j.createWebClient().getPage(b, "cortexCloudScan").asNormalizedText();
         assertTrue(page.contains(
-                "2 finding(s) have an unrecognized severity and were not evaluated against the" + " threshold."));
+                "2 finding(s) have an unknown severity and were not evaluated against the" + " threshold."));
+    }
+
+    @Test
+    void unknownSeverityWithBreachIsUnstableWhenNotFailingOnPolicy() throws Exception {
+        reportWithUnknownSeverities(2);
+        fakeCli(codeScanScript("", 0));
+        FreeStyleProject p = codeJob(Severity.CRITICAL);
+        p.getBuildersList().get(CodeBuildScanner.class).setFailOnThresholdBreach(false);
+        FreeStyleBuild b = j.assertBuildStatus(Result.UNSTABLE, p.scheduleBuild2(0));
+        j.assertLogContains("has 1 finding(s) at or above the CRITICAL severity threshold", b);
+        j.assertLogContains("2 finding(s) have an unknown severity", b);
     }
 
     @Test
@@ -238,13 +249,13 @@ class FakeCliEndToEndTest {
         reportWithUnknownSeverities(1);
         fakeCli(codeScanScript("", 0));
         FreeStyleBuild b = j.buildAndAssertSuccess(codeJob(Severity.NONE));
-        j.assertLogNotContains("unrecognized severity", b);
+        j.assertLogNotContains("unknown severity", b);
         CodeScanReport cs = b.getAction(ScanResultAction.class).getCodeScans().get(0);
         assertEquals(0, cs.getUnevaluatedCount());
         assertFalse(j.createWebClient()
                 .getPage(b, "cortexCloudScan")
                 .asNormalizedText()
-                .contains("unrecognized severity"));
+                .contains("unknown severity"));
     }
 
     @Test
@@ -540,7 +551,7 @@ class FakeCliEndToEndTest {
     void codeScanAboveThresholdMarksUnstableWhenNotFailing() throws Exception {
         fakeCli(codeScanScript("", 0));
         FreeStyleProject p = codeJob(Severity.HIGH);
-        p.getBuildersList().get(CodeBuildScanner.class).setFailBuildOnPolicyViolation(false);
+        p.getBuildersList().get(CodeBuildScanner.class).setFailOnThresholdBreach(false);
         p.getBuildersList().add(new hudson.tasks.Shell("echo after-cortex-step"));
         FreeStyleBuild b = j.assertBuildStatus(Result.UNSTABLE, p.scheduleBuild2(0));
         j.assertLogContains("has 5 finding(s) at or above the HIGH severity threshold", b);
@@ -565,7 +576,7 @@ class FakeCliEndToEndTest {
     void codeScanCrashFailsEvenWhenNotFailingOnPolicy() throws Exception {
         fakeCli("echo 'ERROR: boom'\nexit 2\n");
         FreeStyleProject p = codeJob(Severity.HIGH);
-        p.getBuildersList().get(CodeBuildScanner.class).setFailBuildOnPolicyViolation(false);
+        p.getBuildersList().get(CodeBuildScanner.class).setFailOnThresholdBreach(false);
         FreeStyleBuild b = j.assertBuildStatus(Result.FAILURE, p.scheduleBuild2(0));
         j.assertLogContains("Cortex code scan failed: boom (CLI exit code 2)", b);
         j.assertLogNotContains("marking the build UNSTABLE", b);
@@ -832,7 +843,7 @@ class FakeCliEndToEndTest {
                 "node('agent') {\n"
                         + "  writeFile file: 'infra/main.tf', text: 'resource {}'\n"
                         + "  cortexScanCode directory: 'infra', repoId: 'owner/repo', branch: 'main',\n"
-                        + "                 severityThreshold: 'CRITICAL', failBuildOnPolicyViolation: false\n"
+                        + "                 severityThreshold: 'CRITICAL', failOnThresholdBreach: false\n"
                         + "}\n",
                 true));
         WorkflowRun b = j.assertBuildStatus(Result.UNSTABLE, p.scheduleBuild2(0));

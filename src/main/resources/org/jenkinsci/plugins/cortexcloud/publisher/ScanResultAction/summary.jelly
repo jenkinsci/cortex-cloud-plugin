@@ -1,21 +1,15 @@
 <?jelly escape-by-default='true'?>
 <!--
   Build-page summary for all Cortex Cloud scans in a build (image + code).
-  Rendered on the build's main page (under "Build Artifacts" etc.).
-  The image block keeps the original inline styles; the code block uses Jenkins core utility classes.
+  Rendered on the build's main page. Status colours come from cx-status-* in cortex-scan.css
+  (Jenkins theme variables), the same classes as the results page. No inline styles.
 -->
 <j:jelly xmlns:j="jelly:core">
+  <link rel="stylesheet" type="text/css" href="${rootURL}${it.cssPath}"/>
   <j:forEach var="img" items="${it.images}">
-    <div style="margin-top: 0.5em; margin-bottom: 0.5em;">
+    <div class="jenkins-!-margin-top-1 jenkins-!-margin-bottom-1">
       <b>Cortex Cloud Image Scan:</b>&#160;
-      <j:choose>
-        <j:when test="${img.passed}">
-          <span style="color: var(--success-color);">PASSED</span>
-        </j:when>
-        <j:otherwise>
-          <span style="color: var(--error-color);">${img.summaryLabel}</span>
-        </j:otherwise>
-      </j:choose>
+      <span class="${img.statusClass}">${img.summaryLabel}</span>
       &#160;&#8212;&#160;
       <a href="${rootURL}/${it.run.url}${it.urlName}">${img.scanTarget}</a>
       <j:if test="${img.hasResult()}">
@@ -29,17 +23,7 @@
   <j:forEach var="cs" items="${it.codeScans}">
     <div class="jenkins-!-margin-top-1 jenkins-!-margin-bottom-1">
       <b>Cortex Cloud Code Scan:</b>&#160;
-      <j:choose>
-        <j:when test="${cs.passed}">
-          <span class="jenkins-!-success-color">PASSED</span>
-        </j:when>
-        <j:when test="${cs.unstable}">
-          <span class="jenkins-!-warning-color">${cs.summaryLabel}</span>
-        </j:when>
-        <j:otherwise>
-          <span class="jenkins-!-error-color">${cs.summaryLabel}</span>
-        </j:otherwise>
-      </j:choose>
+      <span class="${cs.statusClass}">${cs.summaryLabel}</span>
       &#160;&#8212;&#160;
       <a href="${rootURL}/${it.run.url}${it.urlName}">${cs.repoId}</a>
       <j:choose>

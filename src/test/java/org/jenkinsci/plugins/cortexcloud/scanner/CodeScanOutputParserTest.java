@@ -135,6 +135,10 @@ public class CodeScanOutputParserTest {
         assertEquals("AWS Credentials detected in code", s.getTitle());
         assertEquals("sample/app/config.py:2-3", s.getFileLocation());
         assertEquals("", s.getPackageName());
+        // The secrets resource (a repository asset id) is never stored.
+        for (CodeFinding secret : r.getFindings(CodeCategory.SECRETS)) {
+            assertEquals("", secret.getResource());
+        }
 
         List<CodeFinding> iac = r.getFindings(CodeCategory.IAC);
         CodeFinding tf = iac.get(0);

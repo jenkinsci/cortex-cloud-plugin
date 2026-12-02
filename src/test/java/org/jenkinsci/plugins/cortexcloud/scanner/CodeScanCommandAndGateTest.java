@@ -130,19 +130,16 @@ class CodeScanCommandAndGateTest {
         // Unknown severities are not compared with the threshold...
         assertEquals(1, outcome(r).offending(Severity.HIGH));
         assertEquals(2, outcome(r).offending(Severity.LOW));
-        // ...they are counted as unevaluated when a threshold is set (the step fails on them
-        // when failOnUnparseableResults is true, see FakeCliEndToEndTest).
+        // ...they are counted as unevaluated when a threshold is set (warned about, never gated;
+        // see FakeCliEndToEndTest).
         assertEquals(2, outcome(r).unevaluated(Severity.HIGH));
         assertEquals(0, outcome(r).unevaluated(Severity.NONE));
         assertEquals(0, outcome(r).unevaluated(null));
         assertEquals(0, CodeScanOutcome.error(2, "boom", "").unevaluated(Severity.HIGH));
         assertEquals(
-                "2 finding(s) have an unrecognized severity and were not evaluated against the threshold",
+                "2 finding(s) have an unknown severity and were not evaluated against the threshold",
                 CodeScanOutcome.unevaluatedMessage(2));
         assertNull(CodeScanOutcome.unevaluatedMessage(0));
-        assertEquals(
-                "Cortex: 2 finding(s) have an unrecognized severity. Set failOnUnparseableResults to false to ignore them.",
-                CodeScanOutcome.unrecognizedFailureMessage(2));
         assertEquals(0, outcome(CodeScanResult.empty()).unevaluated(Severity.CRITICAL));
     }
 

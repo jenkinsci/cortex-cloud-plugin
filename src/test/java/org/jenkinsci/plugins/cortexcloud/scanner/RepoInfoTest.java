@@ -326,6 +326,20 @@ class RepoInfoTest {
     }
 
     @Test
+    void queryAndFragmentAreStripped() {
+        assertEquals("https://host/o/r.git", RepoInfo.stripUserInfo("https://host/o/r.git?token=abc123"));
+        assertEquals("https://host/o/r.git", RepoInfo.stripUserInfo("https://host/o/r.git#access_token=abc123"));
+        assertEquals("https://host/o/r.git", RepoInfo.stripUserInfo("https://user:pw@host/o/r.git?private_token=x#y"));
+        assertEquals("https://host", RepoInfo.stripUserInfo("https://host?token=x"));
+        assertEquals("git@host:o/r.git", RepoInfo.stripUserInfo("git@host:o/r.git?token=x"));
+        // A '?' or '#' inside the password is part of the user-info, not a query.
+        assertEquals("https://host/o/r.git", RepoInfo.stripUserInfo("https://u:a?b#c@host/o/r.git"));
+        assertEquals(
+                "https://github.com/owner/repo.git",
+                repoUrl(env("GIT_URL", "https://github.com/owner/repo.git?token=ghp_secret")));
+    }
+
+    @Test
     void userInfoWithSlashOrAtIsStripped() {
         // Stricter than before: a '/' in the password ends the authority (as in git), so the URL is omitted.
         assertNull(RepoInfo.stripUserInfo("https://user:to/ken@host/o/r.git"));
@@ -335,9 +349,9 @@ class RepoInfoTest {
         assertEquals("git@host:o/r.git", RepoInfo.stripUserInfo("git@host:o/r.git"));
         assertEquals("https://host/o/r.git", RepoInfo.stripUserInfo("https://host/o/r.git"));
         assertEquals("https://host", RepoInfo.stripUserInfo("https://u:p@host"));
-        // '@' only in the query or fragment is left alone.
-        assertEquals("https://host/o/r?a=b@c", RepoInfo.stripUserInfo("https://host/o/r?a=b@c"));
-        assertEquals("https://host/o/r?a=b@c", RepoInfo.stripUserInfo("https://t@host/o/r?a=b@c"));
+        // '@' only in the query or fragment is not user-info; the query itself is dropped.
+        assertEquals("https://host/o/r", RepoInfo.stripUserInfo("https://host/o/r?a=b@c"));
+        assertEquals("https://host/o/r", RepoInfo.stripUserInfo("https://t@host/o/r?a=b@c"));
         assertNull(RepoInfo.stripUserInfo(null));
         // The token never reaches the derived repo id.
         assertEquals("o/r", RepoInfo.repoIdFromGitUrl(RepoInfo.stripUserInfo("https://user:tok@host/o/r.git")));
@@ -356,8 +370,9 @@ class RepoInfoTest {
         assertEquals("git@host:o/r.git", RepoInfo.stripUserInfo("git@host:o/r.git"));
         // '@' after the authority is kept.
         assertEquals("https://host/o/r@x.git", RepoInfo.stripUserInfo("https://host/o/r@x.git"));
-        assertEquals("https://host:8443/o/r?q=a@b", RepoInfo.stripUserInfo("https://u:p@host:8443/o/r?q=a@b"));
-        assertEquals("https://host/o/r#a@b", RepoInfo.stripUserInfo("https://host/o/r#a@b"));
+        // '@' in the query or fragment: the query and fragment are dropped.
+        assertEquals("https://host:8443/o/r", RepoInfo.stripUserInfo("https://u:p@host:8443/o/r?q=a@b"));
+        assertEquals("https://host/o/r", RepoInfo.stripUserInfo("https://host/o/r#a@b"));
     }
 
     @Test

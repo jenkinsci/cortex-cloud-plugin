@@ -126,6 +126,14 @@ public class ImageScanReport implements Serializable {
         return n;
     }
 
+    /** @return CSS class for the status text: cx-status-pass, cx-status-fail or cx-status-error. */
+    public String getStatusClass() {
+        if (passed) {
+            return "cx-status-pass";
+        }
+        return exitCode == 0 || exitCode == 1 ? "cx-status-fail" : "cx-status-error";
+    }
+
     public String getStatusLabel() {
         if (passed) {
             return "PASSED";
@@ -248,5 +256,19 @@ public class ImageScanReport implements Serializable {
 
     public int getLowCount() {
         return countBySeverity(lowTotal, "low");
+    }
+
+    /** @return vulnerabilities plus compliance issues: the total the banner chips add up to. */
+    public int getFindingCount() {
+        return getVulnerabilityCount() + getComplianceIssueCount();
+    }
+
+    /**
+     * Findings (vulnerabilities and compliance issues) whose severity is empty or not
+     * critical, high, medium or low, so the banner chips add up to the total.
+     */
+    public int getUnknownCount() {
+        int known = getCriticalCount() + getHighCount() + getMediumCount() + getLowCount();
+        return Math.max(0, getFindingCount() - known);
     }
 }

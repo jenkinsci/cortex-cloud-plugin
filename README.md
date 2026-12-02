@@ -115,7 +115,7 @@ cortexScanCode directory: 'src',
                uploadMode: 'upload',
                frameworks: 'terraform,secrets',
                severityThreshold: 'HIGH',
-               failBuildOnPolicyViolation: true,
+               failOnThresholdBreach: true,
                timeout: 900
 ```
 
@@ -130,8 +130,9 @@ cortexScanCode directory: 'src',
   checked-out branch, or for a detached HEAD the branch whose tip is HEAD. When several branches
   match, `upload` and `no-code` fail and ask for `branch`; `no-upload` uses `main`, then `master`. A Pipeline `git(...)` step does not set `env.GIT_BRANCH`, so the git
   checkout is what makes `cortexScanCode()` work there.
-- **Repository URL:** `GIT_URL`, then `remote.origin.url` of the git checkout. Any user name or
-  token in the URL is removed before it is logged or sent as `--repo-url`.
+- **Repository URL:** `GIT_URL`, then `remote.origin.url` of the git checkout. The user name,
+  password or token before `@`, and any query string or fragment (`?token=...`), are removed before
+  the URL is logged or sent as `--repo-url`.
 - **Repository ID:** the path of that URL (`owner/repo`) when there is one, else derived from the
   job's full name: `jenkins/<job name>` for a top-level job, the folder path (`team/app`) for a job
   in a folder, without the branch segment of a multibranch job.
@@ -157,17 +158,15 @@ detected, for example `Repository: my-org/my-repo (from git remote), ... branch:
 | `1` with a JSON report | Completed with findings | Gated by `severityThreshold` |
 | `1` without a report, or `2` | The scan errored | **Failure**, always |
 
-Unlike `cortexScanImage`, unchecking `failBuildOnPolicyViolation` marks a threshold breach as
-UNSTABLE instead of failing the build.
-
 When findings reach `severityThreshold`, the build fails, or is marked **unstable** if
-`failBuildOnPolicyViolation` is unchecked. With a threshold set and no report written, the build
-fails closed unless `failOnUnparseableResults` is unchecked. A scan error always fails the build.
+`failOnThresholdBreach` is unchecked. The code step has no tenant-policy gate, so it does not have
+the `failBuildOnPolicyViolation` option of `cortexScanImage`. With a threshold set and no report
+written, the build fails closed unless `failOnUnparseableResults` is unchecked. A scan error always
+fails the build.
 
-Findings whose severity is not critical, high, medium or low are shown as **Unknown**. With a
-threshold set and `failOnUnparseableResults` checked (the default), such findings fail the build,
-even when `failBuildOnPolicyViolation` is unchecked. Uncheck `failOnUnparseableResults` to only
-warn: the console and the results page then say how many findings were not evaluated.
+Findings with an empty severity, or one that is not critical, high, medium or low, are shown as
+**Unknown**. They never fail the build: the console and the results page say how many findings
+were not evaluated against the threshold.
 
 ## How build results are determined
 
@@ -178,9 +177,11 @@ A scan succeeds only when **both** conditions are met:
 1. **CLI exit code** — the scan is considered failed when the CLI reports a policy violation
    (exit code `1`) or an error (any other non-zero exit code).
 2. **Severity threshold** — when `severityThreshold` is set above `NONE`, the build fails if any
-   finding is at or above the selected severity, independently of the CLI exit code. This threshold
-   applies to **both vulnerabilities and compliance findings (malware / secrets)**, so an image
-   containing malware or a leaked credential at or above the threshold fails the build.
+   finding is at or above the selected severity, independently of the CLI exit code. The threshold
+   is compared with the vulnerability severity the CLI reports for each finding
+   (`xdm.vulnerability.severity`), for vulnerabilities and for compliance findings that carry one.
+   The compliance severity shown on the results page is for display only and is not gated; use the
+   CLI exit code (tenant policies) to block on compliance findings.
 
 A severity-threshold breach always fails the build, regardless of the `failBuildOnPolicyViolation`
 checkbox — setting a threshold is treated as an explicit request to gate on findings. When the
@@ -206,9 +207,9 @@ pass/fail status are always visible on the build page.
 | `scanName` | Friendly name for the scan (maps to the CLI `--name`). | *(image reference)* |
 | `source` | Scan source reported to the tenant (maps to the CLI `--source`); lets source-scoped tenant policies apply to Jenkins scans. Supports environment-variable expansion. | *(unset — CLI default)* |
 | `uploadMode` | Controls how much scan data is uploaded to and retained by the tenant (maps to the CLI `--upload-mode`). Supports environment-variable expansion. | *(unset — CLI default)* |
-| `severityThreshold` | Fail the build when findings — **vulnerabilities or compliance (malware / secrets)** — reach this severity: `NONE`, `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`. | `NONE` |
+| `severityThreshold` | Fail the build when a finding's vulnerability severity reaches this level: `NONE`, `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`. The compliance severity is display only. | `NONE` |
 | `timeout` | Scan timeout in seconds; `0` or a negative value falls back to the CLI default. | `0` (CLI default) |
-| `failBuildOnPolicyViolation` | Fail the build when the CLI exit-code gate fails. | `true` |
+| `failBuildOnPolicyViolation` | Tenant policy gate only: fail the build when the CLI reports a policy violation (exit code `1`). A severity-threshold breach always fails the build. | `true` |
 | `failOnUnparseableResults` | When a `severityThreshold` is set but no machine-readable findings can be parsed, fail the build (fail closed). Uncheck to fall back to exit-code-only gating. | `true` |
 
 ### Build step (`cortexScanCode`)
@@ -225,8 +226,8 @@ pass/fail status are always visible on the build page.
 | `severityThreshold` | Gate on findings at or above `LOW`, `MEDIUM`, `HIGH` or `CRITICAL`. `NONE` reports findings without failing the build. | `NONE` |
 | `keepReport` | Keep a copy of the JSON report in the workspace's `@tmp/cortex` directory (`<workspace>@tmp/cortex/kept-code-scan-*.json`). | `false` |
 | `timeout` | Scan timeout in seconds; `0` uses the CLI default. | `0` (15 minutes) |
-| `failBuildOnPolicyViolation` | Fail the build on a threshold breach; when unchecked, mark it unstable. | `true` |
-| `failOnUnparseableResults` | With a threshold set, fail when the report is missing or cannot be parsed, when finding counts are unknown, or when findings have an unrecognized severity (even if `failBuildOnPolicyViolation` is unchecked). Uncheck to only warn. | `true` |
+| `failOnThresholdBreach` | Fail the build on a threshold breach; when unchecked, mark it unstable. | `true` |
+| `failOnUnparseableResults` | With a threshold set, fail when the report is missing or cannot be parsed, or when finding counts are unknown (even if `failOnThresholdBreach` is unchecked). Uncheck to only warn. Findings with an empty or unknown severity never fail the build; they are shown as a warning. | `true` |
 
 ### Global configuration
 

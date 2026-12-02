@@ -39,7 +39,7 @@ public class CodeScanReport implements Serializable {
     /** True when the CLI skipped SCA because Node.js 22+ was not found on the agent. */
     private boolean scaSkipped;
     /**
-     * Findings with an unrecognized severity that were not compared with the
+     * Findings with an unknown or empty severity that were not compared with the
      * threshold. Only set when a threshold is configured; 0 for older builds.
      */
     private int unevaluatedCount;
@@ -123,7 +123,7 @@ public class CodeScanReport implements Serializable {
         this.unevaluatedCount = Math.max(0, unevaluatedCount);
     }
 
-    /** @return findings with an unrecognized severity that the threshold did not evaluate (0 when none). */
+    /** @return findings with an unknown or empty severity that the threshold did not evaluate (0 when none). */
     public int getUnevaluatedCount() {
         return unevaluatedCount;
     }
@@ -132,7 +132,7 @@ public class CodeScanReport implements Serializable {
         this.unstable = unstable;
     }
 
-    /** @return true when the threshold breach marked the build unstable (failBuildOnPolicyViolation unchecked). */
+    /** @return true when the threshold breach marked the build unstable (failOnThresholdBreach unchecked). */
     public boolean isUnstable() {
         return unstable;
     }
@@ -200,6 +200,17 @@ public class CodeScanReport implements Serializable {
         return Util.fixNull(errorMessage);
     }
 
+    /** @return CSS class for the status text: cx-status-pass, -unstable, -fail or -error. */
+    public String getStatusClass() {
+        if (isError()) {
+            return "cx-status-error";
+        }
+        if (passed) {
+            return "cx-status-pass";
+        }
+        return unstable ? "cx-status-unstable" : "cx-status-fail";
+    }
+
     /**
      * Status for the results page: PASSED, FAILED or UNSTABLE with the number of
      * findings at or above the threshold, or ERROR with a short message.
@@ -231,15 +242,12 @@ public class CodeScanReport implements Serializable {
         return unstable ? "UNSTABLE" : "FAILED";
     }
 
-    /** @return "N[middle]THRESHOLD", the unrecognized-severity count, or null when neither applies. */
+    /** @return "N[middle]THRESHOLD", or null when the threshold is not breached. */
     private String failureReason(String middle) {
         Severity threshold = Severity.fromString(getSeverityThreshold());
         int offending = threshold == Severity.NONE ? 0 : getResult().countAtOrAbove(threshold);
         if (offending > 0) {
             return offending + middle + threshold.name();
-        }
-        if (unevaluatedCount > 0) {
-            return unevaluatedCount + " with an unrecognized severity";
         }
         return null;
     }
@@ -386,6 +394,50 @@ public class CodeScanReport implements Serializable {
             return category == CodeCategory.SECRETS;
         }
 
+        /**
+         * Columns of this tab's table, in order. The header and every row loop over
+         * this one list, so they cannot drift apart. Optional columns are left out
+         * when no finding in the tab has a value for them.
+         */
+        public List<Column> getColumns() {
+            List<Column> cols = new ArrayList<>();
+            cols.add(Column.SEVERITY);
+            switch (category) {
+                case SCA:
+                    cols.add(Column.CVE);
+                    cols.add(Column.PACKAGE);
+                    addIf(cols, isHasFixedIn(), Column.FIXED_IN);
+                    addIf(cols, isHasCvss(), Column.CVSS);
+                    addIf(cols, isHasKev(), Column.KEV);
+                    cols.add(Column.FILE);
+                    break;
+                case LICENSE:
+                    cols.add(Column.LICENSE);
+                    cols.add(Column.PACKAGE);
+                    cols.add(Column.TITLE);
+                    cols.add(Column.FILE);
+                    break;
+                case SECRETS:
+                    cols.add(Column.TITLE);
+                    cols.add(Column.FILE_LINE);
+                    addIf(cols, isHasCommit(), Column.COMMIT);
+                    break;
+                default:
+                    cols.add(Column.TITLE);
+                    addIf(cols, isHasResource(), Column.RESOURCE);
+                    cols.add(Column.FILE_LINE);
+                    addIf(cols, isHasType(), Column.TYPE);
+                    break;
+            }
+            return cols;
+        }
+
+        private static void addIf(List<Column> cols, boolean condition, Column column) {
+            if (condition) {
+                cols.add(column);
+            }
+        }
+
         // Columns are hidden when no finding in the tab has a value for them.
 
         public boolean isHasCommit() {
@@ -410,6 +462,38 @@ public class CodeScanReport implements Serializable {
 
         public boolean isHasType() {
             return findings.stream().anyMatch(f -> !f.getCheckType().isEmpty());
+        }
+    }
+
+    /** A column of a code scan findings table: its header and the id the view renders the cell by. */
+    public enum Column {
+        SEVERITY("Severity"),
+        CVE("CVE"),
+        LICENSE("License"),
+        PACKAGE("Package"),
+        TITLE("Title"),
+        RESOURCE("Resource"),
+        FIXED_IN("Fixed in"),
+        CVSS("CVSS"),
+        KEV("KEV"),
+        FILE("File"),
+        FILE_LINE("File:Line"),
+        COMMIT("Commit"),
+        TYPE("Type");
+
+        private final String header;
+
+        Column(String header) {
+            this.header = header;
+        }
+
+        public String getHeader() {
+            return header;
+        }
+
+        /** @return the id the view switches on, for example "fixed_in". */
+        public String getId() {
+            return name().toLowerCase(java.util.Locale.ROOT);
         }
     }
 

@@ -56,13 +56,13 @@
       <f:number/>
     </f:entry>
 
-    <f:entry title="Fail build on threshold breach" field="failBuildOnPolicyViolation"
-             description="Checked (default): findings at or above the threshold fail the build. Unchecked: the build is marked unstable. Scan errors always fail.">
+    <f:entry title="Fail build on threshold breach" field="failOnThresholdBreach"
+             description="Checked (default): findings at or above the severity threshold fail the build. Unchecked: the build is marked unstable. Scan errors always fail.">
       <f:checkbox default="true"/>
     </f:entry>
 
     <f:entry title="Fail build if results can't be parsed" field="failOnUnparseableResults"
-             description="When checked (default) and a severity threshold is set, the build fails if the report is missing or can't be parsed, if finding counts are unknown, or if findings have an unrecognized severity, even when 'Fail build on threshold breach' is unchecked. Uncheck to only warn.">
+             description="When checked (default) and a severity threshold is set, the build fails if the report is missing or can't be parsed, or if finding counts are unknown, even when 'Fail build on threshold breach' is unchecked. Uncheck to only warn.">
       <f:checkbox default="true"/>
     </f:entry>
 

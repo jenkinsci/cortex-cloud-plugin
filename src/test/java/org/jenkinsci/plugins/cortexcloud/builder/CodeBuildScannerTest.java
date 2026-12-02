@@ -58,7 +58,7 @@ class CodeBuildScannerTest {
         assertTrue(s.isFailOnUnparseableResults());
         assertNull(s.getRepoId());
         assertNull(s.getBranch());
-        assertTrue(s.isFailBuildOnPolicyViolation());
+        assertTrue(s.isFailOnThresholdBreach());
         assertFalse(s.isKeepReport());
     }
 
@@ -75,7 +75,7 @@ class CodeBuildScannerTest {
         step.setSkipPath("vendor");
         step.setSeverityThreshold(Severity.HIGH);
         step.setTimeout(300);
-        step.setFailBuildOnPolicyViolation(false);
+        step.setFailOnThresholdBreach(false);
         step.setFailOnUnparseableResults(false);
         step.setKeepReport(true);
         p.getBuildersList().add(step);
@@ -93,7 +93,7 @@ class CodeBuildScannerTest {
         assertEquals("vendor", r.getSkipPath());
         assertEquals(Severity.HIGH, r.getSeverityThreshold());
         assertEquals(300, r.getTimeout());
-        assertFalse(r.isFailBuildOnPolicyViolation());
+        assertFalse(r.isFailOnThresholdBreach());
         assertFalse(r.isFailOnUnparseableResults());
         assertTrue(r.isKeepReport());
     }

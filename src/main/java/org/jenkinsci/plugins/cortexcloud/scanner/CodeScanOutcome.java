@@ -172,9 +172,10 @@ public final class CodeScanOutcome {
     }
 
     /**
-     * Findings whose severity the CLI reported as something other than
-     * critical/high/medium/low cannot be compared with a threshold and are not
-     * counted by {@link #offending(Severity)}.
+     * Findings whose severity the CLI reported as empty or as something other
+     * than critical/high/medium/low cannot be compared with a threshold. They are
+     * not counted by {@link #offending(Severity)} and never fail the build; the
+     * step only logs and shows {@link #unevaluatedMessage(int)}.
      *
      * @return the number of such findings when a threshold is set, else 0
      */
@@ -200,13 +201,7 @@ public final class CodeScanOutcome {
         if (n <= 0) {
             return null;
         }
-        return n + " finding(s) have an unrecognized severity and were not evaluated against the threshold";
-    }
-
-    /** @return the abort message when unevaluated findings fail the build (failOnUnparseableResults). */
-    public static String unrecognizedFailureMessage(int n) {
-        return "Cortex: " + n + " finding(s) have an unrecognized severity."
-                + " Set failOnUnparseableResults to false to ignore them.";
+        return n + " finding(s) have an unknown severity and were not evaluated against the threshold";
     }
 
     /** Short multi-line console summary of a completed scan ("" on error). */
