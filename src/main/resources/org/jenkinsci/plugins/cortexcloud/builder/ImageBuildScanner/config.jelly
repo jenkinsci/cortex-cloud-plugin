@@ -27,8 +27,8 @@
     </f:entry>
 
     <f:entry title="Upload mode" field="uploadMode"
-             description="Controls how much scan data is uploaded to and retained by the tenant (maps to --upload-mode). Supports environment variables. Leave blank for the CLI default.">
-      <f:textbox/>
+             description="How much scan data is uploaded to the tenant (maps to --upload-mode). In Pipeline, the value may also be an environment variable such as '$UPLOAD_MODE'.">
+      <f:select default=""/>
     </f:entry>
 
     <f:entry title="Timeout (seconds)" field="timeout"

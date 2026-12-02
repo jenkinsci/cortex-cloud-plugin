@@ -773,6 +773,45 @@ class FakeCliEndToEndTest {
         j.assertLogNotContains("environment variables so they cannot change the scan", b);
     }
 
+    @Test
+    void imageUploadModeGoesBeforeTheSubcommand() throws Exception {
+        Config.get().setDebug(true);
+        fakeCli("echo \"argv:[$*]\"\necho '{}'\nexit 0\n");
+        FreeStyleProject p = j.createFreeStyleProject();
+        ImageBuildScanner step = new ImageBuildScanner("alpine:3.19");
+        step.setUploadMode("no-upload");
+        p.getBuildersList().add(step);
+        FreeStyleBuild b = j.buildAndAssertSuccess(p);
+        j.assertLogContains("argv:[--upload-mode no-upload image scan ", b);
+    }
+
+    @Test
+    void imageUploadModeFromEnvironmentIsValidated() throws Exception {
+        Config.get().setDebug(true);
+        fakeCli("echo \"argv:[$*]\"\necho '{}'\nexit 0\n");
+        EnvironmentVariablesNodeProperty prop = new EnvironmentVariablesNodeProperty();
+        prop.getEnvVars().put("UPLOAD_MODE", "all");
+        j.jenkins.getGlobalNodeProperties().add(prop);
+        FreeStyleProject p = j.createFreeStyleProject();
+        ImageBuildScanner step = new ImageBuildScanner("alpine:3.19");
+        step.setUploadMode("$UPLOAD_MODE");
+        p.getBuildersList().add(step);
+        FreeStyleBuild b = j.assertBuildStatus(Result.FAILURE, p.scheduleBuild2(0));
+        j.assertLogContains("Cortex: uploadMode must be blank or one of upload, no-code, no-upload (got 'all')", b);
+        j.assertLogNotContains("argv:[", b);
+    }
+
+    @Test
+    void imageWithoutUploadModePassesNoFlag() throws Exception {
+        Config.get().setDebug(true);
+        fakeCli("echo \"argv:[$*]\"\necho '{}'\nexit 0\n");
+        FreeStyleProject p = j.createFreeStyleProject();
+        p.getBuildersList().add(new ImageBuildScanner("alpine:3.19"));
+        FreeStyleBuild b = j.buildAndAssertSuccess(p);
+        j.assertLogContains("argv:[image scan ", b);
+        j.assertLogNotContains("argv:[--upload-mode", b);
+    }
+
     private static final String IMAGE_COMPLIANCE_CRITICAL = "{\"asset_name\":\"alpine:3.19\",\"analysis\":["
             + "{\"type\":\"Vulnerability\",\"findings\":[{\"xdm.finding.normalized_fields\":"
             + "{\"xdm.vulnerability.cve_id\":\"CVE-1\",\"xdm.vulnerability.severity\":\"%s\"}}]},"

@@ -65,13 +65,26 @@ class CortexCommandBuilderTest {
         List<String> cmd = new CortexCommandBuilder("cortexcli")
                 .archive(false)
                 .source("jenkins")
-                .uploadMode("all")
+                .uploadMode("no-upload")
                 .target("alpine:latest")
                 .build();
 
         assertEquals("jenkins", valueAfter(cmd, "--source"));
-        assertEquals("all", valueAfter(cmd, "--upload-mode"));
+        assertEquals("no-upload", valueAfter(cmd, "--upload-mode"));
         assertEquals("alpine:latest", cmd.get(cmd.size() - 1), "target stays last after the new flags");
+    }
+
+    @Test
+    void uploadModeIsAGlobalFlagBeforeTheSubcommand() {
+        // cortexcli 0.111.0 rejects --upload-mode after "image scan" ("flag provided but not defined").
+        List<String> cmd = new CortexCommandBuilder("cortexcli")
+                .archive(false)
+                .uploadMode("no-upload")
+                .target("alpine:latest")
+                .build();
+
+        assertEquals(List.of("cortexcli", "--upload-mode", "no-upload", "image", "scan"), cmd.subList(0, 5));
+        assertEquals(1, java.util.Collections.frequency(cmd, "--upload-mode"));
     }
 
     @Test

@@ -43,7 +43,7 @@ class ImageBuildScannerTest {
         step.setFailOnUnparseableResults(false);
         step.setSeverityThreshold(Severity.HIGH);
         step.setSource("jenkins");
-        step.setUploadMode("all");
+        step.setUploadMode("no-code");
         p.getBuildersList().add(step);
 
         // Round-trip through the config form (serializes to XML and back).
@@ -59,7 +59,18 @@ class ImageBuildScannerTest {
         assertFalse(reloaded.isFailOnUnparseableResults());
         assertEquals(Severity.HIGH, reloaded.getSeverityThreshold());
         assertEquals("jenkins", reloaded.getSource());
-        assertEquals("all", reloaded.getUploadMode());
+        assertEquals("no-code", reloaded.getUploadMode());
+    }
+
+    @Test
+    void uploadModeIsNormalized() {
+        assertEquals("", ImageBuildScanner.normalizeUploadMode(null));
+        assertEquals("", ImageBuildScanner.normalizeUploadMode("  "));
+        assertEquals("no-upload", ImageBuildScanner.normalizeUploadMode(" No-Upload "));
+        assertEquals("upload", ImageBuildScanner.normalizeUploadMode("upload"));
+        assertEquals("no-code", ImageBuildScanner.normalizeUploadMode("no-code"));
+        // Not accepted by cortexcli (it exits 2): the step stops before running it.
+        assertEquals(null, ImageBuildScanner.normalizeUploadMode("all"));
     }
 
     @Test

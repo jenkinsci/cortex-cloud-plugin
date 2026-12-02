@@ -89,8 +89,7 @@ cortexScanImage image: 'alpine:3.20',
                 failBuildOnPolicyViolation: true,
                 dockerHost: 'unix:///var/run/docker.sock',
                 scanName: 'my-image',
-                source: 'jenkins',
-                uploadMode: 'all',
+                uploadMode: 'no-upload',
                 timeout: 120
 ```
 
@@ -205,8 +204,8 @@ pass/fail status are always visible on the build page.
 | `image` | Image reference to scan (supports environment-variable expansion). **Required.** | — |
 | `dockerHost` | Docker daemon socket to use (maps to the CLI `--docker-host`). | *(unset — CLI default)* |
 | `scanName` | Friendly name for the scan (maps to the CLI `--name`). | *(image reference)* |
-| `source` | Scan source reported to the tenant (maps to the CLI `--source`); lets source-scoped tenant policies apply to Jenkins scans. Supports environment-variable expansion. | *(unset — CLI default)* |
-| `uploadMode` | Controls how much scan data is uploaded to and retained by the tenant (maps to the CLI `--upload-mode`). Supports environment-variable expansion. | *(unset — CLI default)* |
+| `source` | Scan source reported to the tenant (maps to the CLI `--source`). Supports environment-variable expansion. Not accepted by `image scan` in cortexcli 0.111.0 (the scan exits with code 2), so leave it unset with that CLI. | *(unset — CLI default)* |
+| `uploadMode` | How much scan data is uploaded to the tenant: `upload`, `no-code` or `no-upload` (maps to the CLI global `--upload-mode`, placed before `image scan`). Supports environment-variable expansion in Pipeline; other values fail the build before the CLI runs. | *(unset — CLI default)* |
 | `severityThreshold` | Fail the build when a finding's vulnerability severity reaches this level: `NONE`, `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`. The compliance severity is display only. | `NONE` |
 | `timeout` | Scan timeout in seconds; `0` or a negative value falls back to the CLI default. | `0` (CLI default) |
 | `failBuildOnPolicyViolation` | Tenant policy gate only: fail the build when the CLI reports a policy violation (exit code `1`). A severity-threshold breach always fails the build. | `true` |

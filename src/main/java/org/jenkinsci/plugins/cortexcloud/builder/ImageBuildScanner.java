@@ -13,7 +13,10 @@ import hudson.model.TaskListener;
 import hudson.tasks.BuildStepDescriptor;
 import hudson.tasks.Builder;
 import hudson.util.FormValidation;
+import hudson.util.ListBoxModel;
 import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
 import jenkins.model.Jenkins;
 import org.jenkinsci.Symbol;
 import org.jenkinsci.plugins.cortexcloud.global.Config;
@@ -21,6 +24,7 @@ import org.jenkinsci.plugins.cortexcloud.publisher.ImageScanReport;
 import org.jenkinsci.plugins.cortexcloud.publisher.ScanResultAction;
 import org.jenkinsci.plugins.cortexcloud.scanner.ImageScanner;
 import org.jenkinsci.plugins.cortexcloud.scanner.ScanOutcome;
+import org.jenkinsci.plugins.cortexcloud.shared.CortexConstants;
 import org.jenkinsci.plugins.cortexcloud.shared.CortexErrors;
 import org.jenkinsci.plugins.cortexcloud.shared.CortexScanResult;
 import org.jenkinsci.plugins.cortexcloud.shared.Severity;
@@ -96,6 +100,25 @@ public class ImageBuildScanner extends AbstractBuildScanner {
 
     public String getDockerHost() {
         return dockerHost;
+    }
+
+    /** Upload modes cortexcli accepts for image scans (verified with cortexcli 0.111.0). */
+    static final List<String> UPLOAD_MODES = List.of(
+            CortexConstants.UPLOAD_MODE_UPLOAD,
+            CortexConstants.UPLOAD_MODE_NO_CODE,
+            CortexConstants.UPLOAD_MODE_NO_UPLOAD);
+
+    /**
+     * @return "" when {@code value} is blank (CLI default, no flag passed), the upload mode in
+     *         lowercase when it is allowed, or null when it is not.
+     */
+    static String normalizeUploadMode(String value) {
+        String v = Util.fixEmptyAndTrim(value);
+        if (v == null) {
+            return "";
+        }
+        v = v.toLowerCase(Locale.ROOT);
+        return UPLOAD_MODES.contains(v) ? v : null;
     }
 
     public boolean isFailBuildOnPolicyViolation() {
@@ -175,7 +198,13 @@ public class ImageBuildScanner extends AbstractBuildScanner {
         String resolvedDockerHost = resolveEnvs(dockerHost, run, listener);
         String resolvedScanName = resolveEnvs(scanName, run, listener);
         String resolvedSource = resolveEnvs(source, run, listener);
-        String resolvedUploadMode = resolveEnvs(uploadMode, run, listener);
+        String rawUploadMode = resolveEnvs(uploadMode, run, listener);
+        String resolvedUploadMode = normalizeUploadMode(rawUploadMode);
+        if (resolvedUploadMode == null) {
+            // Fail before the CLI, which exits 2 on an unknown value.
+            abort("Cortex: uploadMode must be blank or one of " + String.join(", ", UPLOAD_MODES) + " (got '"
+                    + rawUploadMode + "')");
+        }
 
         // CI correlation metadata from the build environment.
         String pipelineId = env.get("JOB_NAME");
@@ -362,6 +391,20 @@ public class ImageBuildScanner extends AbstractBuildScanner {
                         "Expected a socket address, e.g. unix:///var/run/docker.sock or tcp://host:2376");
             }
             return FormValidation.ok();
+        }
+
+        /** Static list: no permission is needed without a job; with one, the caller must be able to configure it. */
+        @POST
+        public ListBoxModel doFillUploadModeItems(@AncestorInPath Item item) {
+            if (item != null) {
+                item.checkPermission(Item.CONFIGURE);
+            }
+            ListBoxModel items = new ListBoxModel();
+            items.add("CLI default", "");
+            items.add("Upload results to Cortex Cloud", CortexConstants.UPLOAD_MODE_UPLOAD);
+            items.add("Upload results without code blocks", CortexConstants.UPLOAD_MODE_NO_CODE);
+            items.add("Do not upload (results in Jenkins only)", CortexConstants.UPLOAD_MODE_NO_UPLOAD);
+            return items;
         }
 
         @Override
