@@ -1,5 +1,7 @@
 package org.jenkinsci.plugins.cortexcloud.shared;
 
+import java.util.List;
+
 /**
  * Constants describing the confirmed Cortex CLI contract.
  *
@@ -59,11 +61,83 @@ public final class CortexConstants {
     public static final String OUTPUT_FORMAT_HUMAN = "human-readable";
 
     // ---------------------------------------------------------------------
+    // code scan command (CLI v0.101.0, verified on a live tenant).
+    // ---------------------------------------------------------------------
+    public static final String CMD_CODE = "code";
+
+    /** Directory to scan. */
+    public static final String FLAG_DIRECTORY = "--directory";
+    /** Repository ID in owner/repo format (required by the CLI). */
+    public static final String FLAG_REPO_ID = "--repo-id";
+    /**
+     * Global flag (before the subcommand). At "error" the CLI prints its error log
+     * line (e.g. "an error occurred: Invalid repo-id format") to stdout; by default
+     * it only goes to ~/.cortexcli/cortexcli-log.
+     */
+    public static final String FLAG_LOG_LEVEL = "--log-level";
+
+    public static final String LOG_LEVEL_ERROR = "error";
+    /** Repository URL (optional). */
+    public static final String FLAG_REPO_URL = "--repo-url";
+    /** Branch name (optional). */
+    public static final String FLAG_BRANCH = "--branch";
+    /** Report output format. Only one format per run ("cli,json" writes nothing). */
+    public static final String FLAG_OUTPUT = "--output";
+    /** File the report is written to. */
+    public static final String FLAG_OUTPUT_FILE_PATH = "--output-file-path";
+    /** Comma-separated frameworks to scan. */
+    public static final String FLAG_FRAMEWORK = "--framework";
+    /** Comma-separated frameworks to skip. */
+    public static final String FLAG_SKIP_FRAMEWORK = "--skip-framework";
+    /** File or directory to skip. */
+    public static final String FLAG_SKIP_PATH = "--skip-path";
+
+    /** Values accepted by --framework / --skip-framework. */
+    public static final List<String> CODE_FRAMEWORKS = List.of(
+            "TERRAFORM",
+            "TERRAFORMPLAN",
+            "TERRAFORMJSON",
+            "CLOUDFORMATION",
+            "SERVERLESS",
+            "ANSIBLE",
+            "OPENAPI",
+            "DOCKER",
+            "DOCKERFILE",
+            "KUBERNETES",
+            "HELM",
+            "KUSTOMIZE",
+            "BICEP",
+            "ARM",
+            "SCA",
+            "SECRETS",
+            "GIT");
+
+    /** Code scan --source value. An uppercase enum: "Jenkins" fails with exit 2. */
+    public static final String SOURCE_JENKINS = "JENKINS";
+
+    /** Code scan --upload-mode values. */
+    public static final String UPLOAD_MODE_UPLOAD = "upload";
+
+    public static final String UPLOAD_MODE_NO_UPLOAD = "no-upload";
+    public static final String UPLOAD_MODE_NO_CODE = "no-code";
+
+    /** Stdout markers wrapping a JSON error object on code scan failures. */
+    public static final String SCAN_ERROR_START = "<SCAN_ERROR_START>";
+
+    public static final String SCAN_ERROR_END = "<SCAN_ERROR_END>";
+
+    /** Folder under the workspace temp directory ({@code <workspace>@tmp}) for code scan reports. */
+    public static final String TEMP_DIR = "cortex";
+
+    // ---------------------------------------------------------------------
     // Exit codes (observed).
     // ---------------------------------------------------------------------
     /** Scan completed and PASSED policy. */
     public static final int EXIT_PASS = 0;
-    /** Scan completed but FAILED policy (documented; to be confirmed against a blocking image). */
+    /**
+     * Image scan: completed but FAILED policy (documented; to be confirmed against a blocking image).
+     * Code scan: completed with findings (no-upload mode only; upload modes return 0 even with findings).
+     */
     public static final int EXIT_FAIL = 1;
     /** Error (bad args, license/service unavailable, etc.). */
     public static final int EXIT_ERROR = 2;

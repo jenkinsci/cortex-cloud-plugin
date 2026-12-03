@@ -1,0 +1,466 @@
+[
+    {
+        "check_type": "SCA PACKAGE SCAN",
+        "results": {
+            "failed_checks": [
+                {
+                    "check_id": "APPSEC_VULN_CVE_2026_4800",
+                    "detection_method": "CAS_CVE_SCANNER",
+                    "check_name": "CVE-2026-4800 in lodash, version: 4.17.15",
+                    "description": "The fix for CVE-2021-23337 added validation for the variable option in _.template but did not apply the same validation.",
+                    "short_description": "Packages scan found vulnerabilities",
+                    "resource": "package.json.lodash",
+                    "severity": "CRITICAL",
+                    "file_line_range": [
+                        5,
+                        5
+                    ],
+                    "file_path": "package.json",
+                    "file_abs_path": "/workspace/package.json",
+                    "guideline": "https://nvd.nist.gov/vuln/detail/CVE-2026-4800",
+                    "code_block": [
+                        "    \"lodash\": \"4.17.15\""
+                    ],
+                    "manual_fix": "",
+                    "fixed_definition": "\"lodash\": \"4.18.0\"",
+                    "security_severity": "9.8",
+                    "vulnerability_details": {
+                        "id": "CVE-2026-4800",
+                        "description": "The fix for CVE-2021-23337 added validation for the variable option in _.template but did not apply the same validation.",
+                        "package_name": "lodash",
+                        "package_version": "4.17.15",
+                        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                        "fix_command": {
+                            "cmds": null,
+                            "manualCodeFix": null,
+                            "msg": "Fix CVE-2026-4800 by upgrading lodash from version 4.17.15 to 4.18.0. The change should be applied in package.json."
+                        },
+                        "risk_factors": [
+                            "Attack complexity: low",
+                            "Attack vector: network",
+                            "Critical severity"
+                        ],
+                        "published_date": "",
+                        "lowest_fixed_version": "4.18.0",
+                        "license": null,
+                        "cvss": 9.8,
+                        "root_package_name": "lodash",
+                        "root_package_version": "4.17.15",
+                        "root_package_fix_version": "4.18.0",
+                        "remediation_gap": null,
+                        "main_manifest_file_path": "package.json",
+                        "epss_score": "2.81%",
+                        "is_kev": false,
+                        "advisory_link": null,
+                        "summary": null
+                    },
+                    "validation_status": null,
+                    "suppression_type": "",
+                    "justification": "",
+                    "policy_matches": null
+                },
+                {
+                    "check_id": "APPSEC_VULN_CVE_2020_8203",
+                    "detection_method": "CAS_CVE_SCANNER",
+                    "check_name": "CVE-2020-8203 in lodash, version: 4.17.15",
+                    "description": "Prototype pollution attack when using _.zipObjectDeep in lodash before 4.17.20.",
+                    "short_description": "Packages scan found vulnerabilities",
+                    "resource": "package.json.lodash",
+                    "severity": "HIGH",
+                    "file_line_range": [
+                        5,
+                        5
+                    ],
+                    "file_path": "package.json",
+                    "file_abs_path": "/workspace/package.json",
+                    "guideline": "https://nvd.nist.gov/vuln/detail/CVE-2020-8203",
+                    "code_block": [
+                        "    \"lodash\": \"4.17.15\""
+                    ],
+                    "manual_fix": "",
+                    "fixed_definition": "\"lodash\": \"4.17.20\"",
+                    "security_severity": "7.4",
+                    "vulnerability_details": {
+                        "id": "CVE-2020-8203",
+                        "description": "Prototype pollution attack when using _.zipObjectDeep in lodash before 4.17.20.",
+                        "package_name": "lodash",
+                        "package_version": "4.17.15",
+                        "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:H",
+                        "fix_command": {
+                            "cmds": null,
+                            "manualCodeFix": null,
+                            "msg": "Fix CVE-2020-8203 by upgrading lodash from version 4.17.15 to 4.17.20. The change should be applied in package.json."
+                        },
+                        "risk_factors": [
+                            "Attack vector: network",
+                            "DoS - High",
+                            "Exploit exists - POC"
+                        ],
+                        "published_date": "",
+                        "lowest_fixed_version": "4.17.20",
+                        "license": null,
+                        "cvss": 7.4,
+                        "root_package_name": "lodash",
+                        "root_package_version": "4.17.15",
+                        "root_package_fix_version": "4.17.20",
+                        "remediation_gap": null,
+                        "main_manifest_file_path": "package.json",
+                        "epss_score": "5.21%",
+                        "is_kev": false,
+                        "advisory_link": null,
+                        "summary": null
+                    },
+                    "validation_status": null,
+                    "suppression_type": "",
+                    "justification": "",
+                    "policy_matches": null
+                }
+            ],
+            "skipped_checks": []
+        },
+        "summary": {
+            "failed": 2,
+            "skipped": 0,
+            "resource_count": 1
+        },
+        "url": "https://tenant.example.invalid/modules/appsec/scans/cicd-scans?scan=01TESTSCAN000000000000000"
+    },
+    {
+        "check_type": "SCA LICENSE SCAN",
+        "results": {
+            "failed_checks": [
+                {
+                    "check_id": "APPSEC_LIC_MPL_2.0",
+                    "detection_method": "CAS_LICENSE_SCANNER",
+                    "check_name": "APPSEC_LIC_MPL_2.0",
+                    "description": "Package certifi@2026.10.23 has license: MPL-2.0",
+                    "short_description": "Weak Copyleft Licenses",
+                    "resource": "requirements.txt.certifi",
+                    "severity": "MEDIUM",
+                    "file_line_range": [
+                        null,
+                        null
+                    ],
+                    "file_path": "requirements.txt",
+                    "file_abs_path": "/workspace/requirements.txt",
+                    "guideline": "https://cortex-docs.paloaltonetworks.com/appsec-rules/license-compliance/appsec-lic-3",
+                    "code_block": [],
+                    "manual_fix": "",
+                    "fixed_definition": "",
+                    "security_severity": "5.45",
+                    "vulnerability_details": {
+                        "id": "MPL-2.0",
+                        "description": "",
+                        "package_name": "certifi",
+                        "package_version": "2026.10.23",
+                        "vector": null,
+                        "fix_command": null,
+                        "risk_factors": null,
+                        "published_date": null,
+                        "lowest_fixed_version": null,
+                        "license": "MPL-2.0",
+                        "cvss": null,
+                        "root_package_name": null,
+                        "root_package_version": null,
+                        "root_package_fix_version": null,
+                        "remediation_gap": null,
+                        "main_manifest_file_path": null,
+                        "epss_score": null,
+                        "is_kev": null,
+                        "advisory_link": null,
+                        "summary": null
+                    },
+                    "validation_status": null,
+                    "suppression_type": "",
+                    "justification": "",
+                    "policy_matches": null
+                }
+            ],
+            "skipped_checks": []
+        },
+        "summary": {
+            "failed": 1,
+            "skipped": 0,
+            "resource_count": 1
+        },
+        "url": "https://tenant.example.invalid/modules/appsec/scans/cicd-scans?scan=01TESTSCAN000000000000000"
+    },
+    {
+        "check_type": "SECRETS SCAN",
+        "results": {
+            "failed_checks": [
+                {
+                    "check_id": "APPSEC_SECRET_2",
+                    "detection_method": "CAS_SECRET_SCANNER",
+                    "check_name": "AWS Credentials detected in code",
+                    "description": "AWS Access Key",
+                    "short_description": "AWS Credentials detected in code",
+                    "resource": "0000000000000000000000000000000000000000000000000000000000000000",
+                    "severity": "HIGH",
+                    "file_line_range": [
+                        2,
+                        3
+                    ],
+                    "file_path": "/sample/app/config.py",
+                    "file_abs_path": "/workspace/sample/app/config.py",
+                    "guideline": "https://cortex-docs.paloaltonetworks.com/appsec-rules/secrets-security/appsec-secret-2",
+                    "code_block": [
+                        "AWS_ACCESS_KEY_ID = \"AKIAEXAMPLE*****\""
+                    ],
+                    "manual_fix": "To remediate exposed Cloud & Infrastructure credentials:\n\n1. Log in to your cloud provider's.",
+                    "fixed_definition": "",
+                    "security_severity": "7.95",
+                    "vulnerability_details": null,
+                    "validation_status": null,
+                    "suppression_type": null,
+                    "justification": null,
+                    "commit_last_hash": "",
+                    "commit_last_time": "",
+                    "commit_last_author": "",
+                    "policy_matches": null
+                },
+                {
+                    "check_id": "APPSEC_SECRET_2",
+                    "detection_method": "CAS_SECRET_SCANNER",
+                    "check_name": "AWS Credentials detected in code",
+                    "description": "AWS Access Key",
+                    "short_description": "AWS Credentials detected in code",
+                    "resource": "0000000000000000000000000000000000000000000000000000000000000000",
+                    "severity": "HIGH",
+                    "file_line_range": [
+                        3,
+                        4
+                    ],
+                    "file_path": "/sample/app/config.py",
+                    "file_abs_path": "/workspace/sample/app/config.py",
+                    "guideline": "https://cortex-docs.paloaltonetworks.com/appsec-rules/secrets-security/appsec-secret-2",
+                    "code_block": [
+                        "AWS_ACCESS_KEY_ID = \"AKIAEXAMPLE*****\""
+                    ],
+                    "manual_fix": "To remediate exposed Cloud & Infrastructure credentials:\n\n1. Log in to your cloud provider's.",
+                    "fixed_definition": "",
+                    "security_severity": "7.95",
+                    "vulnerability_details": null,
+                    "validation_status": null,
+                    "suppression_type": null,
+                    "justification": null,
+                    "commit_last_hash": "",
+                    "commit_last_time": "",
+                    "commit_last_author": "",
+                    "policy_matches": null
+                }
+            ],
+            "skipped_checks": []
+        },
+        "summary": {
+            "failed": 2,
+            "skipped": 0,
+            "resource_count": 1
+        },
+        "url": "https://tenant.example.invalid/modules/appsec/scans/cicd-scans?scan=01TESTSCAN000000000000000"
+    },
+    {
+        "check_type": "TERRAFORM",
+        "results": {
+            "failed_checks": [
+                {
+                    "check_id": "APPSEC_AWS_24",
+                    "detection_method": "CAS_IAC_SCANNER",
+                    "check_name": "AWS Security Group allows all traffic on SSH port (22) misconfiguration detected in code",
+                    "description": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22",
+                    "short_description": "AWS Security Group allows all traffic on SSH port (22)",
+                    "resource": "aws_security_group.open_ssh",
+                    "severity": "LOW",
+                    "file_line_range": [
+                        10,
+                        27
+                    ],
+                    "file_path": "/terraform/main.tf",
+                    "file_abs_path": "/workspace/terraform/main.tf",
+                    "guideline": "https://cortex-docs.paloaltonetworks.com/appsec-rules/iac-security/public-exposure/appsec-aws-24",
+                    "code_block": [
+                        "resource \"aws_security_group\" \"open_ssh\" {\n  name        = \"open-ssh\"\n  description = \"Allow SSH from anywhere\"\n"
+                    ],
+                    "manual_fix": "*Resource:* aws_security_group\n\n\n\n[source,go]\n----\nresource \"aws_security_group\" \"example\".",
+                    "fixed_definition": "",
+                    "security_severity": "2.0",
+                    "vulnerability_details": null,
+                    "validation_status": null,
+                    "suppression_type": null,
+                    "justification": null,
+                    "policy_matches": null
+                },
+                {
+                    "check_id": "APPSEC_AWS_20",
+                    "detection_method": "CAS_IAC_SCANNER",
+                    "check_name": "AWS S3 bucket ACL grants READ permission to everyone misconfiguration detected in code",
+                    "description": "S3 Bucket has an ACL defined which allows public READ access.",
+                    "short_description": "AWS S3 bucket ACL grants READ permission to everyone",
+                    "resource": "aws_s3_bucket.public_data",
+                    "severity": "HIGH",
+                    "file_line_range": [
+                        5,
+                        8
+                    ],
+                    "file_path": "/terraform/main.tf",
+                    "file_abs_path": "/workspace/terraform/main.tf",
+                    "guideline": "https://cortex-docs.paloaltonetworks.com/appsec-rules/iac-security/storage/appsec-aws-20",
+                    "code_block": [
+                        "resource \"aws_s3_bucket\" \"public_data\" {\n  bucket = \"jenkins-codescan-public-data\"\n  acl    = \"public-read\"\n}"
+                    ],
+                    "manual_fix": "*Resource:* aws_s3_bucket, aws_s3_bucket_acl\n* *Arguments:* acl\n\n\n\n[source,go]\n----\nresource.",
+                    "fixed_definition": "resource \"aws_s3_bucket\" \"public_data\" {\n  bucket = \"jenkins-codescan-public-data\"\n  acl    = \"private\"\n}",
+                    "security_severity": "7.95",
+                    "vulnerability_details": null,
+                    "validation_status": null,
+                    "suppression_type": null,
+                    "justification": null,
+                    "policy_matches": null
+                }
+            ],
+            "skipped_checks": []
+        },
+        "summary": {
+            "failed": 2,
+            "skipped": 0,
+            "resource_count": 2
+        },
+        "url": "https://tenant.example.invalid/modules/appsec/scans/cicd-scans?scan=01TESTSCAN000000000000000"
+    },
+    {
+        "check_type": "DOCKERFILE",
+        "results": {
+            "failed_checks": [
+                {
+                    "check_id": "APPSEC_DOCKER_4",
+                    "detection_method": "CAS_IAC_SCANNER",
+                    "check_name": "Copy is not used instead of Add in Dockerfiles misconfiguration detected in code",
+                    "description": "Ensure that COPY is used instead of ADD in Dockerfiles",
+                    "short_description": "Copy is not used instead of Add in Dockerfiles",
+                    "resource": "/Dockerfile",
+                    "severity": "LOW",
+                    "file_line_range": [
+                        3,
+                        3
+                    ],
+                    "file_path": "/Dockerfile",
+                    "file_abs_path": "/workspace/Dockerfile",
+                    "guideline": "https://cortex-docs.paloaltonetworks.com/appsec-rules/iac-security/compute/appsec-docker-4",
+                    "code_block": [
+                        "ADD . /app"
+                    ],
+                    "manual_fix": "",
+                    "fixed_definition": "",
+                    "security_severity": "2.0",
+                    "vulnerability_details": null,
+                    "validation_status": null,
+                    "suppression_type": null,
+                    "justification": null,
+                    "policy_matches": null
+                },
+                {
+                    "check_id": "APPSEC_DOCKER_8",
+                    "detection_method": "CAS_IAC_SCANNER",
+                    "check_name": "Last USER is root misconfiguration detected in code",
+                    "description": "Ensure the last USER is not root",
+                    "short_description": "Last USER is root",
+                    "resource": "/Dockerfile",
+                    "severity": "LOW",
+                    "file_line_range": [
+                        2,
+                        2
+                    ],
+                    "file_path": "/Dockerfile",
+                    "file_abs_path": "/workspace/Dockerfile",
+                    "guideline": "https://cortex-docs.paloaltonetworks.com/appsec-rules/iac-security/compute/appsec-docker-8",
+                    "code_block": [
+                        "USER root"
+                    ],
+                    "manual_fix": "",
+                    "fixed_definition": "",
+                    "security_severity": "2.0",
+                    "vulnerability_details": null,
+                    "validation_status": null,
+                    "suppression_type": null,
+                    "justification": null,
+                    "policy_matches": null
+                }
+            ],
+            "skipped_checks": []
+        },
+        "summary": {
+            "failed": 2,
+            "skipped": 0,
+            "resource_count": 1
+        },
+        "url": "https://tenant.example.invalid/modules/appsec/scans/cicd-scans?scan=01TESTSCAN000000000000000"
+    },
+    {
+        "check_type": "KUBERNETES",
+        "results": {
+            "failed_checks": [
+                {
+                    "check_id": "APPSEC_K8S_37",
+                    "detection_method": "CAS_IAC_SCANNER",
+                    "check_name": "Admission of containers with capabilities assigned is not limited misconfiguration detected in code",
+                    "description": "Minimize the admission of containers with capabilities assigned",
+                    "short_description": "Admission of containers with capabilities assigned is not limited",
+                    "resource": "Deployment.default.insecure-app",
+                    "severity": "LOW",
+                    "file_line_range": [
+                        1,
+                        24
+                    ],
+                    "file_path": "/k8s/deployment.yaml",
+                    "file_abs_path": "/workspace/k8s/deployment.yaml",
+                    "guideline": "https://cortex-docs.paloaltonetworks.com/appsec-rules/iac-security/compute/appsec-k8s-37",
+                    "code_block": [
+                        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: insecure-app"
+                    ],
+                    "manual_fix": "*Resource:* Container\n* *Arguments:* securityContext:capabilities:drop (Optional)\n\nCapabilities.",
+                    "fixed_definition": "",
+                    "security_severity": "2.0",
+                    "vulnerability_details": null,
+                    "validation_status": null,
+                    "suppression_type": null,
+                    "justification": null,
+                    "policy_matches": null
+                },
+                {
+                    "check_id": "APPSEC_K8S_20",
+                    "detection_method": "CAS_IAC_SCANNER",
+                    "check_name": "Containers run with AllowPrivilegeEscalation misconfiguration detected in code",
+                    "description": "Containers should not run with allowPrivilegeEscalation",
+                    "short_description": "Containers run with AllowPrivilegeEscalation",
+                    "resource": "Deployment.default.insecure-app",
+                    "severity": "MEDIUM",
+                    "file_line_range": [
+                        1,
+                        24
+                    ],
+                    "file_path": "/k8s/deployment.yaml",
+                    "file_abs_path": "/workspace/k8s/deployment.yaml",
+                    "guideline": "https://cortex-docs.paloaltonetworks.com/appsec-rules/iac-security/compute/appsec-k8s-20",
+                    "code_block": [
+                        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: insecure-app"
+                    ],
+                    "manual_fix": "*Resource:* Container\n* *Arguments:* allowPrivilegeEscalation (Optional) If false, the pod can not.",
+                    "fixed_definition": "",
+                    "security_severity": "5.45",
+                    "vulnerability_details": null,
+                    "validation_status": null,
+                    "suppression_type": null,
+                    "justification": null,
+                    "policy_matches": null
+                }
+            ],
+            "skipped_checks": []
+        },
+        "summary": {
+            "failed": 2,
+            "skipped": 0,
+            "resource_count": 1
+        },
+        "url": "https://tenant.example.invalid/modules/appsec/scans/cicd-scans?scan=01TESTSCAN000000000000000"
+    }
+]

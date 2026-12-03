@@ -14,7 +14,7 @@
   <packaging>hpi</packaging>
 
   <name>Cortex Cloud</name>
-  <description>Jenkins plugin from Palo Alto Networks - Cortex Cloud. Provisions the Cortex Cloud CLI, adds a build step that scans Docker images for vulnerabilities, reports scan results in the Jenkins build UI, and exposes global configuration for the Cortex API (base URL, API key, and API key ID).</description>
+  <description>Jenkins plugin from Palo Alto Networks - Cortex Cloud. Provisions the Cortex Cloud CLI, adds build steps that scan Docker images for vulnerabilities and source code for IaC misconfigurations, secrets, vulnerable dependencies and licenses, reports scan results in the Jenkins build UI, and exposes global configuration for the Cortex API (base URL, API key, and API key ID).</description>
   <url>https://github.com/jenkinsci/${project.artifactId}-plugin</url>
   <licenses>
     <license>
@@ -80,6 +80,27 @@
     <dependency>
       <groupId>io.jenkins.plugins</groupId>
       <artifactId>gson-api</artifactId>
+    </dependency>
+    <!-- Test only: run the steps in Pipeline jobs and on agents. -->
+    <dependency>
+      <groupId>org.jenkins-ci.plugins.workflow</groupId>
+      <artifactId>workflow-basic-steps</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.jenkins-ci.plugins.workflow</groupId>
+      <artifactId>workflow-cps</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.jenkins-ci.plugins.workflow</groupId>
+      <artifactId>workflow-durable-task-step</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.jenkins-ci.plugins.workflow</groupId>
+      <artifactId>workflow-job</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 

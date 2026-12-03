@@ -1,0 +1,3 @@
+Important!
+IaC (Helm) scan skipped. The IAC scanner - Helm framework requires Helm v3/v4 to be installed.
+

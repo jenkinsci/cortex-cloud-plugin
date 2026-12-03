@@ -1,7 +1,6 @@
 package org.jenkinsci.plugins.cortexcloud.shared;
 
 import com.google.gson.annotations.SerializedName;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.Util;
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -65,6 +64,53 @@ public class CortexScanResult implements Serializable {
         info.repoTag = imageName == null ? null : new RepoTag("", imageName, "");
         Result result = new Result(info, pass, "");
         return new CortexScanResult(new Result[] {result}, consoleUrl);
+    }
+
+    /**
+     * Copy holding at most {@code max} vulnerabilities and {@code max} compliance
+     * issues in total (across entities), to keep build.xml small. Returns this
+     * when nothing needs trimming. Counts are not kept here; callers that cap
+     * must record exact totals themselves (see ImageScanReport).
+     */
+    public CortexScanResult capped(int max) {
+        int vulns = 0;
+        int comp = 0;
+        for (Result r : getResults()) {
+            if (r.getEntityInfo() != null) {
+                vulns += r.getEntityInfo().getVulnerabilities().size();
+                comp += r.getEntityInfo().getComplianceIssues().size();
+            }
+        }
+        if (vulns <= max && comp <= max) {
+            return this;
+        }
+        int vLeft = max;
+        int cLeft = max;
+        Result[] src = getResults();
+        Result[] out = new Result[src.length];
+        for (int i = 0; i < src.length; i++) {
+            Result r = src[i];
+            Result.EntityInfo e = r.getEntityInfo();
+            if (e == null) {
+                out[i] = r;
+                continue;
+            }
+            Result.EntityInfo c = new Result.EntityInfo();
+            c.id = e.id;
+            c.scanTime = e.scanTime;
+            c.hostname = e.hostname;
+            c.repoTag = e.repoTag;
+            c.creationTime = e.creationTime;
+            c.type = e.type;
+            List<Vulnerability> v = e.getVulnerabilities();
+            c.vulnerabilities = new ArrayList<>(v.subList(0, Math.min(v.size(), vLeft)));
+            vLeft -= c.vulnerabilities.size();
+            List<Vulnerability> ci = e.getComplianceIssues();
+            c.complianceIssues = new ArrayList<>(ci.subList(0, Math.min(ci.size(), cLeft)));
+            cLeft -= c.complianceIssues.size();
+            out[i] = new Result(c, r.getPass(), r.err);
+        }
+        return new CortexScanResult(out, consoleUrl);
     }
 
     public Result[] getResults() {
@@ -174,16 +220,8 @@ public class CortexScanResult implements Serializable {
 
             private String id;
 
-            @SuppressFBWarnings(
-                    value = "UWF_UNWRITTEN_FIELD",
-                    justification = "Populated by Gson via reflection during JSON deserialization "
-                            + "of the CLI's image-scan output")
             private Date scanTime;
 
-            @SuppressFBWarnings(
-                    value = "UWF_UNWRITTEN_FIELD",
-                    justification = "Populated by Gson via reflection during JSON deserialization "
-                            + "of the CLI's image-scan output")
             private String hostname;
 
             private RepoTag repoTag;
@@ -198,16 +236,8 @@ public class CortexScanResult implements Serializable {
                     alternate = {"compliance", "complianceVulnerabilities"})
             private ArrayList<Vulnerability> complianceIssues;
 
-            @SuppressFBWarnings(
-                    value = "UWF_UNWRITTEN_FIELD",
-                    justification = "Populated by Gson via reflection during JSON deserialization "
-                            + "of the CLI's image-scan output")
             private Date creationTime;
 
-            @SuppressFBWarnings(
-                    value = "UWF_UNWRITTEN_FIELD",
-                    justification = "Populated by Gson via reflection during JSON deserialization "
-                            + "of the CLI's image-scan output")
             private ScanType type;
 
             public String getId() {

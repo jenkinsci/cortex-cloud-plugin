@@ -3,6 +3,7 @@ package org.jenkinsci.plugins.cortexcloud.builder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import hudson.model.FreeStyleBuild;
@@ -32,6 +33,7 @@ class ImageBuildScannerTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     void configRoundTrip(JenkinsRule j) throws Exception {
         FreeStyleProject p = j.createFreeStyleProject();
 
@@ -42,8 +44,8 @@ class ImageBuildScannerTest {
         step.setFailBuildOnPolicyViolation(false);
         step.setFailOnUnparseableResults(false);
         step.setSeverityThreshold(Severity.HIGH);
-        step.setSource("jenkins");
-        step.setUploadMode("all");
+        step.setSource("jenkins"); // deprecated: no form field, so a resave drops it
+        step.setUploadMode("no-code");
         p.getBuildersList().add(step);
 
         // Round-trip through the config form (serializes to XML and back).
@@ -58,8 +60,19 @@ class ImageBuildScannerTest {
         assertFalse(reloaded.isFailBuildOnPolicyViolation());
         assertFalse(reloaded.isFailOnUnparseableResults());
         assertEquals(Severity.HIGH, reloaded.getSeverityThreshold());
-        assertEquals("jenkins", reloaded.getSource());
-        assertEquals("all", reloaded.getUploadMode());
+        assertNull(reloaded.getSource());
+        assertEquals("no-code", reloaded.getUploadMode());
+    }
+
+    @Test
+    void uploadModeIsNormalized() {
+        assertEquals("", ImageBuildScanner.normalizeUploadMode(null));
+        assertEquals("", ImageBuildScanner.normalizeUploadMode("  "));
+        assertEquals("no-upload", ImageBuildScanner.normalizeUploadMode(" No-Upload "));
+        assertEquals("upload", ImageBuildScanner.normalizeUploadMode("upload"));
+        assertEquals("no-code", ImageBuildScanner.normalizeUploadMode("no-code"));
+        // Not accepted by cortexcli (it exits 2): the step stops before running it.
+        assertEquals(null, ImageBuildScanner.normalizeUploadMode("all"));
     }
 
     @Test

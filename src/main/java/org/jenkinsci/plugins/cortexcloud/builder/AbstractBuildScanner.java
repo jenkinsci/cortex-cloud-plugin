@@ -12,15 +12,12 @@ import org.kohsuke.stapler.DataBoundSetter;
 /**
  * Common base for Cortex Cloud build steps.
  *
- * <p>{@link ImageBuildScanner} is currently the only concrete step. Additional scan steps are
- * planned, and they will share the options defined here (policy-violation gating, handling of
- * unparseable results, timeout) and the environment-expansion and abort helpers. The base class
- * keeps that behaviour consistent across steps.
+ * <p>Concrete steps are {@link ImageBuildScanner} and {@link CodeBuildScanner}. They share the
+ * options defined here (handling of unparseable results, timeout) and
+ * the environment-expansion and abort helpers. The base class keeps that behaviour consistent
+ * across steps.
  */
 public abstract class AbstractBuildScanner extends Builder implements SimpleBuildStep {
-
-    /** When true (default), a policy violation (CLI exit 1) fails the build. */
-    private boolean failBuildOnPolicyViolation = true;
 
     /**
      * When true (default), the build fails closed if a severity threshold is
@@ -34,15 +31,6 @@ public abstract class AbstractBuildScanner extends Builder implements SimpleBuil
 
     protected AbstractBuildScanner() {
         // no-arg base; concrete steps use @DataBoundConstructor
-    }
-
-    public boolean isFailBuildOnPolicyViolation() {
-        return failBuildOnPolicyViolation;
-    }
-
-    @DataBoundSetter
-    public void setFailBuildOnPolicyViolation(boolean failBuildOnPolicyViolation) {
-        this.failBuildOnPolicyViolation = failBuildOnPolicyViolation;
     }
 
     public boolean isFailOnUnparseableResults() {

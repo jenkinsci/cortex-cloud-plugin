@@ -25,7 +25,6 @@ public class ImageScanner extends Scanner {
     private final String ciPipelineId;
     private final String ciBuildId;
     private final Integer timeoutSeconds;
-    private final String source;
     private final String uploadMode;
 
     public ImageScanner(
@@ -40,7 +39,6 @@ public class ImageScanner extends Scanner {
             String ciPipelineId,
             String ciBuildId,
             Integer timeoutSeconds,
-            String source,
             String uploadMode) {
         super(run, workspace, launcher, listener, config);
         this.image = image;
@@ -49,7 +47,6 @@ public class ImageScanner extends Scanner {
         this.ciPipelineId = ciPipelineId;
         this.ciBuildId = ciBuildId;
         this.timeoutSeconds = timeoutSeconds;
-        this.source = source;
         this.uploadMode = uploadMode;
     }
 
@@ -66,7 +63,6 @@ public class ImageScanner extends Scanner {
                 .ciPipelineId(ciPipelineId)
                 .ciBuildId(ciBuildId)
                 .timeoutSeconds(timeoutSeconds)
-                .source(source)
                 .uploadMode(uploadMode)
                 .target(image.trim())
                 .build();

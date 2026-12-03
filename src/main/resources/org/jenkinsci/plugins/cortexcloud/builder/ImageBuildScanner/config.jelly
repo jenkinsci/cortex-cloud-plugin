@@ -21,14 +21,9 @@
       <f:textbox/>
     </f:entry>
 
-    <f:entry title="Source" field="source"
-             description="Scan source reported to the tenant (maps to --source). Lets source-scoped tenant policies apply to Jenkins scans. Supports environment variables. Leave blank for the CLI default.">
-      <f:textbox/>
-    </f:entry>
-
     <f:entry title="Upload mode" field="uploadMode"
-             description="Controls how much scan data is uploaded to and retained by the tenant (maps to --upload-mode). Supports environment variables. Leave blank for the CLI default.">
-      <f:textbox/>
+             description="How much scan data is uploaded to the tenant (maps to --upload-mode). In Pipeline, the value may also be an environment variable such as '$UPLOAD_MODE'.">
+      <f:select default=""/>
     </f:entry>
 
     <f:entry title="Timeout (seconds)" field="timeout"
@@ -37,12 +32,12 @@
     </f:entry>
 
     <f:entry title="Fail build on policy violation" field="failBuildOnPolicyViolation"
-             description="When checked (default), a policy violation or scan error fails the build.">
+             description="Tenant policy gate (CLI exit code) only. When checked (default), a policy violation fails the build. A severity threshold breach and a scan error always fail the build, whatever this setting.">
       <f:checkbox default="true"/>
     </f:entry>
 
     <f:entry title="Fail build on severity" field="severityThreshold"
-             description="Fail the build if any vulnerability or compliance finding (malware / secrets) is at or above this severity, regardless of the tenant policy / CLI exit code. Requires JSON findings (default output). 'None' keeps exit-code-only gating.">
+             description="Fail the build if any finding's vulnerability severity is at or above this level, regardless of the tenant policy / CLI exit code. The compliance severity is display only and is not gated. Requires JSON findings (default output). 'None' keeps exit-code-only gating.">
       <f:enum>${it.displayName}</f:enum>
     </f:entry>
 
