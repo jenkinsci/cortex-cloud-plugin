@@ -61,16 +61,16 @@ class CortexCommandBuilderTest {
     }
 
     @Test
-    void includesSourceAndUploadModeWhenSet() {
+    void includesUploadModeWhenSet() {
         List<String> cmd = new CortexCommandBuilder("cortexcli")
                 .archive(false)
-                .source("jenkins")
                 .uploadMode("no-upload")
                 .target("alpine:latest")
                 .build();
 
-        assertEquals("jenkins", valueAfter(cmd, "--source"));
         assertEquals("no-upload", valueAfter(cmd, "--upload-mode"));
+        // --source is an AppSec flag; "image scan" rejects it.
+        assertFalse(cmd.contains("--source"));
         assertEquals("alpine:latest", cmd.get(cmd.size() - 1), "target stays last after the new flags");
     }
 
@@ -88,15 +88,13 @@ class CortexCommandBuilderTest {
     }
 
     @Test
-    void omitsSourceAndUploadModeWhenBlank() {
+    void omitsUploadModeWhenBlank() {
         List<String> cmd = new CortexCommandBuilder("cortexcli")
                 .archive(false)
-                .source("")
                 .uploadMode(null)
                 .target("alpine:latest")
                 .build();
 
-        assertFalse(cmd.contains("--source"));
         assertFalse(cmd.contains("--upload-mode"));
     }
 

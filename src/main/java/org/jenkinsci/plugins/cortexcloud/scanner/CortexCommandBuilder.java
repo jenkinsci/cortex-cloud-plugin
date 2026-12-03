@@ -34,7 +34,6 @@ public class CortexCommandBuilder {
     private String ciPipelineId;
     private String ciBuildId;
     private Integer timeoutSeconds;
-    private String source;
     private String uploadMode;
 
     public CortexCommandBuilder(String cliPath) {
@@ -91,12 +90,6 @@ public class CortexCommandBuilder {
         return this;
     }
 
-    /** Sets the scan source (maps to --source); scopes source-based tenant policies to CI scans. */
-    public CortexCommandBuilder source(String source) {
-        this.source = source;
-        return this;
-    }
-
     /** Sets the upload mode (global --upload-mode, placed before "image scan"): upload, no-code or no-upload. */
     public CortexCommandBuilder uploadMode(String uploadMode) {
         this.uploadMode = uploadMode;
@@ -150,11 +143,6 @@ public class CortexCommandBuilder {
         if (ciBuildId != null && !ciBuildId.isEmpty()) {
             cmd.add(CortexConstants.FLAG_CI_BUILD_ID);
             cmd.add(ciBuildId);
-        }
-
-        if (source != null && !source.isEmpty()) {
-            cmd.add(CortexConstants.FLAG_SOURCE);
-            cmd.add(source);
         }
 
         if (timeoutSeconds != null && timeoutSeconds > 0) {

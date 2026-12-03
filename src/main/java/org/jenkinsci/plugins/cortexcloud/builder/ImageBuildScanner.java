@@ -60,10 +60,11 @@ public class ImageBuildScanner extends AbstractBuildScanner {
     private String scanName;
 
     /**
-     * Optional scan source (maps to --source). Lets the tenant scope source-based
-     * policies to Jenkins CI scans. Supports env-var expansion. Unset by default,
-     * preserving the CLI's default behaviour.
+     * No longer used. --source is an AppSec (code scan) flag and "cortexcli image scan" rejects it
+     * (exit 2), so the image step never passes it. Kept so saved jobs and Pipeline scripts that set
+     * it still load; the step logs that it is ignored.
      */
+    @Deprecated
     private String source;
 
     /**
@@ -144,13 +145,17 @@ public class ImageBuildScanner extends AbstractBuildScanner {
         this.scanName = scanName;
     }
 
+    /** @deprecated ignored: "cortexcli image scan" does not accept --source. */
+    @Deprecated
     public String getSource() {
         return source;
     }
 
+    /** @deprecated ignored: "cortexcli image scan" does not accept --source. */
+    @Deprecated
     @DataBoundSetter
     public void setSource(String source) {
-        this.source = source;
+        this.source = Util.fixEmptyAndTrim(source);
     }
 
     public String getUploadMode() {
@@ -197,7 +202,11 @@ public class ImageBuildScanner extends AbstractBuildScanner {
         String resolvedImage = resolveEnvs(image, run, listener);
         String resolvedDockerHost = resolveEnvs(dockerHost, run, listener);
         String resolvedScanName = resolveEnvs(scanName, run, listener);
-        String resolvedSource = resolveEnvs(source, run, listener);
+        if (source != null) {
+            listener.getLogger()
+                    .println("[Cortex] Ignoring 'source': cortexcli image scan does not accept --source. "
+                            + "Remove it from the step configuration.");
+        }
         String rawUploadMode = resolveEnvs(uploadMode, run, listener);
         String resolvedUploadMode = normalizeUploadMode(rawUploadMode);
         if (resolvedUploadMode == null) {
@@ -222,7 +231,6 @@ public class ImageBuildScanner extends AbstractBuildScanner {
                 pipelineId,
                 buildId,
                 timeoutSecondsOrNull(),
-                resolvedSource,
                 resolvedUploadMode);
 
         ScanOutcome outcome;

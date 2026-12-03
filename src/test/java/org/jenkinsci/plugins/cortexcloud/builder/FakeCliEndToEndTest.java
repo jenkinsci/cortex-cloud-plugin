@@ -802,6 +802,25 @@ class FakeCliEndToEndTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
+    void imageSourceIsIgnoredAndNotPassed() throws Exception {
+        Config.get().setDebug(true);
+        fakeCli("echo \"argv:[$*]\"\necho '{}'\nexit 0\n");
+        FreeStyleProject p = j.createFreeStyleProject();
+        ImageBuildScanner step = new ImageBuildScanner("alpine:3.19");
+        step.setSource("jenkins");
+        p.getBuildersList().add(step);
+        FreeStyleBuild b = j.buildAndAssertSuccess(p);
+        j.assertLogContains("[Cortex] Ignoring 'source': cortexcli image scan does not accept --source.", b);
+        String argv = j.getLog(b)
+                .lines()
+                .filter(l -> l.startsWith("argv:["))
+                .findFirst()
+                .orElseThrow();
+        assertFalse(argv.contains("--source"), argv);
+    }
+
+    @Test
     void imageWithoutUploadModePassesNoFlag() throws Exception {
         Config.get().setDebug(true);
         fakeCli("echo \"argv:[$*]\"\necho '{}'\nexit 0\n");

@@ -204,7 +204,6 @@ pass/fail status are always visible on the build page.
 | `image` | Image reference to scan (supports environment-variable expansion). **Required.** | — |
 | `dockerHost` | Docker daemon socket to use (maps to the CLI `--docker-host`). | *(unset — CLI default)* |
 | `scanName` | Friendly name for the scan (maps to the CLI `--name`). | *(image reference)* |
-| `source` | Scan source reported to the tenant (maps to the CLI `--source`). Supports environment-variable expansion. Not accepted by `image scan` in cortexcli 0.111.0 (the scan exits with code 2), so leave it unset with that CLI. | *(unset — CLI default)* |
 | `uploadMode` | How much scan data is uploaded to the tenant: `upload`, `no-code` or `no-upload` (maps to the CLI global `--upload-mode`, placed before `image scan`). Supports environment-variable expansion in Pipeline; other values fail the build before the CLI runs. | *(unset — CLI default)* |
 | `severityThreshold` | Fail the build when a finding's vulnerability severity reaches this level: `NONE`, `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`. The compliance severity is display only. | `NONE` |
 | `timeout` | Scan timeout in seconds; `0` or a negative value falls back to the CLI default. | `0` (CLI default) |
