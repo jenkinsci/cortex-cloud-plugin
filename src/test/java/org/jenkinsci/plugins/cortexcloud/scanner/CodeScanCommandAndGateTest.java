@@ -65,6 +65,22 @@ class CodeScanCommandAndGateTest {
     }
 
     @Test
+    void codeScanUploadModeAndSourceAreSubcommandFlags() {
+        // "code scan" defines its own --upload-mode and --source (cortexcli 0.111.0 --help), unlike
+        // "image scan", where --upload-mode is global. Keep both after the subcommand.
+        List<String> cmd = new CodeScanCommandBuilder("cortexcli")
+                .directory(".")
+                .repoId("owner/repo")
+                .outputFilePath("out.json")
+                .uploadMode("no-upload")
+                .build();
+        int scan = cmd.indexOf("scan");
+        assertEquals(List.of("cortexcli", "--log-level", "error", "code", "scan"), cmd.subList(0, scan + 1));
+        assertTrue(cmd.indexOf("--upload-mode") > scan);
+        assertTrue(cmd.indexOf("--source") > scan);
+    }
+
+    @Test
     void codeScanOmitsOptionalFlagsAndDefaultsToUpload() {
         List<String> cmd = new CodeScanCommandBuilder("cortexcli")
                 .directory(".")

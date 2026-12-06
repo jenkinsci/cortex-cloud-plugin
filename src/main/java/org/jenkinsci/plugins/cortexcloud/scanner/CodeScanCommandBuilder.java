@@ -9,7 +9,7 @@ import org.jenkinsci.plugins.cortexcloud.shared.CortexConstants;
 /**
  * Builds the "cortexcli code scan ..." argument list. Like
  * {@link CortexCommandBuilder}, it needs no Jenkins runtime, so the exact command
- * line can be unit-tested in isolation (CLI v0.101.0, verified live):
+ * line can be unit-tested in isolation (verified live on CLI v0.101.0 and v0.111.0):
  *
  * <pre>{@code
  *     cortexcli --log-level error code scan --directory <dir> --repo-id <owner/repo> \
@@ -19,6 +19,9 @@ import org.jenkinsci.plugins.cortexcloud.shared.CortexConstants;
  * }</pre>
  *
  * --source defaults to JENKINS and --upload-mode to upload when they are not set.
+ *
+ * Unlike "image scan", "code scan" defines its own --upload-mode ($CORTEX_CODE_UPLOAD_MODE)
+ * and --source ($CAS_SOURCE), so both go after the subcommand. Only --log-level is global here.
  */
 public class CodeScanCommandBuilder {
 

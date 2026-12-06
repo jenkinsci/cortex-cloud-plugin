@@ -61,7 +61,7 @@ public final class CortexConstants {
     public static final String OUTPUT_FORMAT_HUMAN = "human-readable";
 
     // ---------------------------------------------------------------------
-    // code scan command (CLI v0.101.0, verified on a live tenant).
+    // code scan command (CLI v0.101.0 and v0.111.0, verified on a live tenant).
     // ---------------------------------------------------------------------
     public static final String CMD_CODE = "code";
 
