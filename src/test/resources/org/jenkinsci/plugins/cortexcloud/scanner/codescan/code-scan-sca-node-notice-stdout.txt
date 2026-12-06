@@ -1,0 +1,18 @@
+Scanning...
+
+🔍 Scanning 8 files with Cortex CLI scanners:
+
+→ Secrets Detection
+  • Detect hardcoded credentials and sensitive data.
+
+→ SCA Vulnerabilities
+  • Scan for known CVEs in third-party libraries.
+
+→ IaC Misconfigurations
+  • Detect misconfigurations in IaC templates.
+
+
+⚠️  The SCA scanner requires Node.js (version 22 or newer)
+
+⚠️  IaC (Helm) scan skipped. The IAC scanner - Helm framework requires Helm v3/v4 to be installed.
+

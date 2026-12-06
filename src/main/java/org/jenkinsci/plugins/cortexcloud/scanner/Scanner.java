@@ -8,9 +8,8 @@ import hudson.Util;
 import hudson.model.Node;
 import hudson.model.Run;
 import hudson.model.TaskListener;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.io.OutputStream;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import jenkins.model.Jenkins;
@@ -42,12 +41,40 @@ public abstract class Scanner {
     protected final TaskListener listener;
     protected final Config config;
 
+    /** Step environment (withEnv, tool and nodejs wrappers); null when the step does not set one. */
+    private EnvVars stepEnv;
+
     protected Scanner(Run<?, ?> run, FilePath workspace, Launcher launcher, TaskListener listener, Config config) {
         this.run = run;
         this.workspace = workspace;
         this.launcher = launcher;
         this.listener = listener;
         this.config = config;
+    }
+
+    /**
+     * Sets the environment Jenkins passed to the step ({@code perform(..., env, ...)}).
+     * It is overlaid on the run environment, so withEnv, tool and nodejs(...)
+     * wrappers reach the CLI (for example the Node.js on PATH that SCA needs).
+     */
+    public Scanner withStepEnv(EnvVars env) {
+        this.stepEnv = env;
+        return this;
+    }
+
+    /**
+     * Run environment overlaid with the step environment ({@link EnvVars#overrideAll},
+     * which also applies {@code PATH+XYZ} entries). The step environment Pipeline
+     * passes is already expanded, so no further expansion is done. Used both for
+     * the CLI process environment and by the code scan step to resolve its
+     * parameters, so the two always agree.
+     */
+    public static EnvVars mergeEnv(EnvVars runEnv, EnvVars stepEnv) {
+        EnvVars merged = new EnvVars(runEnv == null ? new EnvVars() : runEnv);
+        if (stepEnv != null) {
+            merged.overrideAll(stepEnv);
+        }
+        return merged;
     }
 
     /**
@@ -69,6 +96,48 @@ public abstract class Scanner {
      * @throws InterruptedException if the build is aborted
      */
     public ScanOutcome run() throws IOException, InterruptedException {
+        ProcessResult pr = execute();
+        int exitCode = pr.exitCode;
+
+        CortexScanResult parsed = ScanOutputParser.parse(pr.rawStdout);
+        if (parsed == null && exitCode != CortexConstants.EXIT_ERROR) {
+            log("No JSON results parsed from CLI output; gating will rely on the exit code");
+        }
+
+        log("Cortex CLI exited with code " + exitCode + " (" + verdictLabel(exitCode) + ")");
+
+        // Store the masked output so the secret cannot leak via the build UI's
+        // raw-output view either.
+        return new ScanOutcome(exitCode, parsed, pr.stdout);
+    }
+
+    /** Result of one CLI process run. */
+    protected static final class ProcessResult {
+        final int exitCode;
+        /** Secret-masked stdout. */
+        final String stdout;
+        /** Secret-masked stderr. */
+        final String stderr;
+        /** Unmasked stdout, only parsed (image scan JSON), never logged or stored. */
+        final String rawStdout;
+        /** True when the process was still running at the plugin-side timeout and was killed. */
+        final boolean timedOut;
+
+        ProcessResult(int exitCode, String rawStdout, String rawStderr, SecretMasker masker, boolean timedOut) {
+            this.exitCode = exitCode;
+            this.rawStdout = Util.fixNull(rawStdout);
+            this.stdout = masker.mask(this.rawStdout);
+            this.stderr = masker.mask(Util.fixNull(rawStderr));
+            this.timedOut = timedOut;
+        }
+    }
+
+    /**
+     * Provisions the CLI, builds the command, injects the credentials as
+     * environment variables, launches the CLI on the build node and captures its
+     * output. Shared by all scan types; subclasses interpret the result.
+     */
+    protected ProcessResult execute() throws IOException, InterruptedException {
         requireConfig();
 
         String cliPath = provisionCli();
@@ -84,28 +153,64 @@ public abstract class Scanner {
                             .mask(String.join(" ", cmd))); // Check if this log shows the key
         }
 
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        // Bounded so a CLI that prints without limit cannot exhaust controller memory.
+        // The tail is kept: the error reason is printed last.
+        BoundedOutputStream out = BoundedOutputStream.tail(maxStdoutBytes());
+        BoundedOutputStream err = BoundedOutputStream.tail(MAX_CAPTURE_BYTES);
+        long started = System.nanoTime();
         int exitCode = launch(cmd, env, out, err);
+        Integer timeout = getTimeoutSeconds();
+        boolean timedOut =
+                timeout != null && timeout > 0 && System.nanoTime() - started >= TimeUnit.SECONDS.toNanos(timeout);
 
-        String stdout = out.toString(StandardCharsets.UTF_8);
-        String stderr = err.toString(StandardCharsets.UTF_8);
+        String stdout = out.toUtf8();
+        String stderr = err.toUtf8();
+        if (out.isTruncated()) {
+            log("WARNING: CLI output was longer than " + maxStdoutBytes() / (1024 * 1024)
+                    + " MB; only the last part was kept");
+        }
 
         // Defensively redact the API key from anything echoed to the build log,
         // in case a CLI version or error path prints it back.
         SecretMasker masker = SecretMasker.forSecrets(config.getApiKeyPlainText());
         emitCliOutput(masker, stdout, stderr, exitCode);
 
-        CortexScanResult parsed = ScanOutputParser.parse(stdout);
-        if (parsed == null && exitCode != CortexConstants.EXIT_ERROR) {
-            log("No JSON results parsed from CLI output; gating will rely on the exit code");
-        }
+        return new ProcessResult(exitCode, stdout, stderr, masker, timedOut);
+    }
 
-        log("Cortex CLI exited with code " + exitCode + " (" + verdictLabel(exitCode) + ")");
+    /** Max bytes of stderr kept (and of stdout for code scans), about 1 MB. */
+    protected static final int MAX_CAPTURE_BYTES = 1024 * 1024;
 
-        // Store the masked output so the secret cannot leak via the build UI's
-        // raw-output view either.
-        return new ScanOutcome(exitCode, parsed, masker.mask(stdout));
+    /**
+     * Max bytes of stdout kept (the last part). Image scans print the JSON report
+     * on stdout, so they keep up to 64 MB; output beyond that cannot be parsed.
+     */
+    protected int maxStdoutBytes() {
+        return 64 * 1024 * 1024;
+    }
+
+    /**
+     * Whether to always print the CLI's stdout for this exit code. Image scan:
+     * any non-zero code (policy fail or error).
+     */
+    protected boolean isFailureExit(int exitCode) {
+        return exitCode != CortexConstants.EXIT_PASS;
+    }
+
+    /**
+     * Called with the (masked) stdout when it is not printed in full (success
+     * path without debug). Default: nothing. Code scan prints the CLI's notices.
+     */
+    protected void emitQuietOutput(String stdout) {
+        // nothing by default
+    }
+
+    /**
+     * Adjusts the merged environment before the credentials are added. Default:
+     * nothing (image scan). Code scan removes variables that would change the scan.
+     */
+    protected void filterEnvironment(EnvVars env) {
+        // nothing by default
     }
 
     /** Provisions (downloads or reuses) the cortexcli binary and returns its path on the agent. */
@@ -122,7 +227,8 @@ public abstract class Scanner {
      * build's own environment.
      */
     private EnvVars buildScanEnvironment() throws IOException, InterruptedException {
-        EnvVars env = run.getEnvironment(listener);
+        EnvVars env = mergeEnv(run.getEnvironment(listener), stepEnv);
+        filterEnvironment(env);
         env.put(CortexConstants.ENV_API_BASE_URL, Util.fixNull(config.getApiBaseUrl()));
         env.put(CortexConstants.ENV_API_KEY, Util.fixNull(config.getApiKeyPlainText()));
         env.put(CortexConstants.ENV_API_KEY_ID, Util.fixNull(config.getApiKeyId()));
@@ -133,7 +239,7 @@ public abstract class Scanner {
      * Launches the CLI on the build node, capturing stdout/stderr, and honouring
      * the optional scan timeout. Returns the process exit code.
      */
-    private int launch(List<String> cmd, EnvVars env, ByteArrayOutputStream out, ByteArrayOutputStream err)
+    private int launch(List<String> cmd, EnvVars env, OutputStream out, OutputStream err)
             throws IOException, InterruptedException {
         Launcher.ProcStarter starter =
                 launcher.launch().cmds(cmd).envs(env).pwd(workspace).stdout(out).stderr(err);
@@ -150,14 +256,16 @@ public abstract class Scanner {
      *
      * Output handling mirrors the legacy Prisma Cloud Compute plugin:
      * - on the success path, verbose stdout is gated behind debug mode;
-     * - on any non-zero exit (POLICY FAIL or ERROR), the CLI's own output is
+     * - on a failure exit (see isFailureExit), the CLI's own output is
      *   ALWAYS surfaced so the user can see why the scan failed without having to
      *   re-run with debug enabled.
      */
     private void emitCliOutput(SecretMasker masker, String stdout, String stderr, int exitCode) {
-        boolean failed = exitCode != CortexConstants.EXIT_PASS;
+        boolean failed = isFailureExit(exitCode);
         if ((config.isDebug() || failed) && !stdout.isEmpty()) {
             listener.getLogger().println(masker.mask(stdout));
+        } else {
+            emitQuietOutput(masker.mask(stdout));
         }
         if (!stderr.isEmpty()) {
             listener.getLogger().println(masker.mask(stderr));

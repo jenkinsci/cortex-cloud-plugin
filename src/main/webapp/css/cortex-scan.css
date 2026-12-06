@@ -1,0 +1,108 @@
+/*
+ * Cortex Cloud Scan results page and build summary. CSS-only tabs (radio + :checked),
+ * no JS, so it works under the Jenkins Content-Security-Policy.
+ *
+ * Colours come from the Jenkins theme variables, so the page follows the active theme
+ * (light or dark). Tinted backgrounds mix the theme colour with transparent, the way
+ * Jenkins core does. Each var() has a fallback for older cores.
+ */
+.cx-section { margin-bottom: 2.5em; }
+.cx-scan { margin-bottom: 2em; }
+.cx-meta th { padding-left: 0.75rem; text-align: start; white-space: nowrap; }
+.cx-meta-image { margin-bottom: 1em; }
+.cx-meta-code { margin-bottom: 0.5em; }
+
+/* Scan status, on the results page and the build summary. */
+.cx-status-pass { color: var(--success-color, #1a7f37); font-weight: bold; }
+.cx-status-fail,
+.cx-status-error { color: var(--error-color, #cf222e); font-weight: bold; }
+.cx-status-unstable { color: var(--warning-color, #9a6700); font-weight: bold; }
+
+/* Severity chips: tinted background, theme colour for text and border. */
+.cx-banner { display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; margin: 0.75em 0 1em; }
+.cx-chip {
+  --cx-tone: var(--text-color-secondary, #57606a);
+  display: inline-block; padding: 0.2em 0.7em; border-radius: 1em; font-weight: 600; font-size: 0.9em;
+  color: var(--cx-tone);
+  background: color-mix(in sRGB, var(--cx-tone) 12%, transparent);
+  border: 1px solid color-mix(in sRGB, var(--cx-tone) 35%, transparent);
+}
+.cx-sev-critical { --cx-tone: var(--red, #cf222e); }
+.cx-sev-high { --cx-tone: var(--orange, #bc4c00); }
+.cx-sev-medium { --cx-tone: var(--yellow, #9a6700); }
+.cx-sev-low { --cx-tone: var(--blue, #0969da); }
+.cx-sev-unknown { --cx-tone: var(--text-color-secondary, #57606a); }
+/* Yellow text is hard to read on a light background; keep the tint, use the theme text colour. */
+.cx-sev-medium { color: var(--text-color, #1f2328); }
+.cx-open { margin-left: auto; font-weight: 600; }
+
+.cx-notice {
+  padding: 0.6em 1em; margin: 0.5em 0; color: var(--text-color, #1f2328);
+  border-left: 4px solid var(--warning-color, #bf8700);
+  background: color-mix(in sRGB, var(--warning-color, #bf8700) 12%, transparent);
+}
+.cx-truncated { color: var(--text-color-secondary, #57606a); font-size: 0.9em; margin: 0.25em 0 0.75em; }
+.cx-error {
+  padding: 0.75em 1em; margin: 0.5em 0 1em; color: var(--text-color, #1f2328);
+  border-left: 4px solid var(--error-color, #cf222e);
+  background: color-mix(in sRGB, var(--error-color, #cf222e) 12%, transparent);
+}
+
+/* Tabs */
+.cx-tabs > .cx-tab-input { position: absolute; opacity: 0; pointer-events: none; }
+.cx-tabbar {
+  display: flex; flex-wrap: wrap; gap: 0.25em; margin-bottom: 0.75em;
+  border-bottom: 1px solid var(--card-border-color, #d0d7de);
+}
+.cx-tabbar label {
+  cursor: pointer; padding: 0.5em 1em; margin-bottom: -1px;
+  border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0;
+  color: var(--text-color-secondary, #57606a);
+}
+.cx-tabbar label:hover { color: var(--text-color, #1f2328); }
+.cx-tabbar .cx-count {
+  display: inline-block; min-width: 1.5em; margin-left: 0.4em; padding: 0 0.45em; border-radius: 1em;
+  font-size: 0.85em; text-align: center;
+  background: color-mix(in sRGB, var(--text-color-secondary, #57606a) 15%, transparent);
+}
+.cx-panel { display: none; overflow-x: auto; }
+
+.cx-tabs > .cx-tab-iac:checked ~ .cx-panel-iac,
+.cx-tabs > .cx-tab-secrets:checked ~ .cx-panel-secrets,
+.cx-tabs > .cx-tab-sca:checked ~ .cx-panel-sca,
+.cx-tabs > .cx-tab-license:checked ~ .cx-panel-license { display: block; }
+
+.cx-tabs > .cx-tab-iac:checked ~ .cx-tabbar .cx-label-iac,
+.cx-tabs > .cx-tab-secrets:checked ~ .cx-tabbar .cx-label-secrets,
+.cx-tabs > .cx-tab-sca:checked ~ .cx-tabbar .cx-label-sca,
+.cx-tabs > .cx-tab-license:checked ~ .cx-tabbar .cx-label-license {
+  color: var(--text-color, #1f2328); font-weight: 600;
+  background: var(--background, #fff); border-color: var(--card-border-color, #d0d7de);
+}
+
+.cx-tabs > .cx-tab-input:focus-visible ~ .cx-tabbar label { outline: none; }
+.cx-tabs > .cx-tab-iac:focus-visible ~ .cx-tabbar .cx-label-iac,
+.cx-tabs > .cx-tab-secrets:focus-visible ~ .cx-tabbar .cx-label-secrets,
+.cx-tabs > .cx-tab-sca:focus-visible ~ .cx-tabbar .cx-label-sca,
+.cx-tabs > .cx-tab-license:focus-visible ~ .cx-tabbar .cx-label-license {
+  outline: 2px solid var(--focus-input-border, #0969da);
+}
+
+/* Findings tables */
+.cx-table { table-layout: auto; width: 100%; }
+.cx-table th { white-space: nowrap; }
+.cx-table th, .cx-table td { padding: 0.55em 0.9em; vertical-align: top; }
+.cx-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; }
+.cx-nowrap { white-space: nowrap; }
+.cx-muted { color: var(--text-color-secondary, #6e7781); font-size: 0.85em; margin-top: 0.15em; }
+.cx-muted.cx-mono { font-size: 0.8em; }
+.cx-title { min-width: 22ch; }
+.cx-resource { max-width: 44ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-badge {
+  --cx-tone: var(--text-color-secondary, #57606a);
+  display: inline-block; padding: 0.1em 0.5em; border-radius: 4px; font-size: 0.75em; font-weight: 600;
+  letter-spacing: 0.02em; color: var(--cx-tone);
+  background: color-mix(in sRGB, var(--cx-tone) 10%, transparent);
+  border: 1px solid color-mix(in sRGB, var(--cx-tone) 30%, transparent);
+}
+.cx-badge-kev { --cx-tone: var(--red, #cf222e); }

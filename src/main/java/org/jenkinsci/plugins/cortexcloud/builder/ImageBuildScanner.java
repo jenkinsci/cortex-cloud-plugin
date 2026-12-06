@@ -13,13 +13,18 @@ import hudson.model.TaskListener;
 import hudson.tasks.BuildStepDescriptor;
 import hudson.tasks.Builder;
 import hudson.util.FormValidation;
+import hudson.util.ListBoxModel;
 import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
 import jenkins.model.Jenkins;
 import org.jenkinsci.Symbol;
 import org.jenkinsci.plugins.cortexcloud.global.Config;
+import org.jenkinsci.plugins.cortexcloud.publisher.ImageScanReport;
 import org.jenkinsci.plugins.cortexcloud.publisher.ScanResultAction;
 import org.jenkinsci.plugins.cortexcloud.scanner.ImageScanner;
 import org.jenkinsci.plugins.cortexcloud.scanner.ScanOutcome;
+import org.jenkinsci.plugins.cortexcloud.shared.CortexConstants;
 import org.jenkinsci.plugins.cortexcloud.shared.CortexErrors;
 import org.jenkinsci.plugins.cortexcloud.shared.CortexScanResult;
 import org.jenkinsci.plugins.cortexcloud.shared.Severity;
@@ -55,10 +60,11 @@ public class ImageBuildScanner extends AbstractBuildScanner {
     private String scanName;
 
     /**
-     * Optional scan source (maps to --source). Lets the tenant scope source-based
-     * policies to Jenkins CI scans. Supports env-var expansion. Unset by default,
-     * preserving the CLI's default behaviour.
+     * No longer used. --source is an AppSec (code scan) flag and "cortexcli image scan" rejects it
+     * (exit 2), so the image step never passes it. Kept so saved jobs and Pipeline scripts that set
+     * it still load; the step logs that it is ignored.
      */
+    @Deprecated
     private String source;
 
     /**
@@ -76,6 +82,12 @@ public class ImageBuildScanner extends AbstractBuildScanner {
      */
     private Severity severityThreshold = Severity.NONE;
 
+    /**
+     * When true (default), a tenant policy violation (CLI exit 1) fails the build.
+     * Only the CLI exit-code gate: a severity-threshold breach always fails.
+     */
+    private boolean failBuildOnPolicyViolation = true;
+
     // Fields in config.jelly must match the parameter names in this constructor.
     @DataBoundConstructor
     public ImageBuildScanner(String image) {
@@ -89,6 +101,34 @@ public class ImageBuildScanner extends AbstractBuildScanner {
 
     public String getDockerHost() {
         return dockerHost;
+    }
+
+    /** Upload modes cortexcli accepts for image scans (verified with cortexcli 0.111.0). */
+    static final List<String> UPLOAD_MODES = List.of(
+            CortexConstants.UPLOAD_MODE_UPLOAD,
+            CortexConstants.UPLOAD_MODE_NO_CODE,
+            CortexConstants.UPLOAD_MODE_NO_UPLOAD);
+
+    /**
+     * @return "" when {@code value} is blank (CLI default, no flag passed), the upload mode in
+     *         lowercase when it is allowed, or null when it is not.
+     */
+    static String normalizeUploadMode(String value) {
+        String v = Util.fixEmptyAndTrim(value);
+        if (v == null) {
+            return "";
+        }
+        v = v.toLowerCase(Locale.ROOT);
+        return UPLOAD_MODES.contains(v) ? v : null;
+    }
+
+    public boolean isFailBuildOnPolicyViolation() {
+        return failBuildOnPolicyViolation;
+    }
+
+    @DataBoundSetter
+    public void setFailBuildOnPolicyViolation(boolean failBuildOnPolicyViolation) {
+        this.failBuildOnPolicyViolation = failBuildOnPolicyViolation;
     }
 
     @DataBoundSetter
@@ -105,13 +145,17 @@ public class ImageBuildScanner extends AbstractBuildScanner {
         this.scanName = scanName;
     }
 
+    /** @deprecated ignored: "cortexcli image scan" does not accept --source. */
+    @Deprecated
     public String getSource() {
         return source;
     }
 
+    /** @deprecated ignored: "cortexcli image scan" does not accept --source. */
+    @Deprecated
     @DataBoundSetter
     public void setSource(String source) {
-        this.source = source;
+        this.source = Util.fixEmptyAndTrim(source);
     }
 
     public String getUploadMode() {
@@ -158,8 +202,18 @@ public class ImageBuildScanner extends AbstractBuildScanner {
         String resolvedImage = resolveEnvs(image, run, listener);
         String resolvedDockerHost = resolveEnvs(dockerHost, run, listener);
         String resolvedScanName = resolveEnvs(scanName, run, listener);
-        String resolvedSource = resolveEnvs(source, run, listener);
-        String resolvedUploadMode = resolveEnvs(uploadMode, run, listener);
+        if (source != null) {
+            listener.getLogger()
+                    .println("[Cortex] Ignoring 'source': cortexcli image scan does not accept --source. "
+                            + "Remove it from the step configuration.");
+        }
+        String rawUploadMode = resolveEnvs(uploadMode, run, listener);
+        String resolvedUploadMode = normalizeUploadMode(rawUploadMode);
+        if (resolvedUploadMode == null) {
+            // Fail before the CLI, which exits 2 on an unknown value.
+            abort("Cortex: uploadMode must be blank or one of " + String.join(", ", UPLOAD_MODES) + " (got '"
+                    + rawUploadMode + "')");
+        }
 
         // CI correlation metadata from the build environment.
         String pipelineId = env.get("JOB_NAME");
@@ -177,7 +231,6 @@ public class ImageBuildScanner extends AbstractBuildScanner {
                 pipelineId,
                 buildId,
                 timeoutSecondsOrNull(),
-                resolvedSource,
                 resolvedUploadMode);
 
         ScanOutcome outcome;
@@ -208,8 +261,10 @@ public class ImageBuildScanner extends AbstractBuildScanner {
 
         boolean passed = exitPassed && !thresholdBreached;
 
-        run.addAction(new ScanResultAction(
-                resolvedImage, outcome.getExitCode(), passed, outcome.getResult(), outcome.getRawOutput()));
+        // One action per build: image and code scans share the results page.
+        ImageScanReport report = new ImageScanReport(resolvedImage, outcome.getExitCode(), passed, outcome.getResult());
+        report.setSeverityThreshold(threshold.name());
+        ScanResultAction.forRun(run).addImageReport(report);
 
         // A severity-threshold breach reflects an explicit user intent ("fail if
         // findings reach severity X") and must fail the build independently of the
@@ -232,8 +287,10 @@ public class ImageBuildScanner extends AbstractBuildScanner {
     /**
      * Applies the configured severity threshold to the parsed findings.
      *
-     * <p>Both vulnerability findings and compliance findings (malware / secrets)
-     * are evaluated against the same threshold. When the threshold is set but no
+     * <p>Vulnerability findings and compliance findings are evaluated against the
+     * same threshold, using the vulnerability severity the CLI reports
+     * ({@code xdm.vulnerability.severity}). The compliance severity is display
+     * only and is not gated. When the threshold is set but no
      * machine-readable findings could be parsed, the build fails closed (unless
      * {@link #isFailOnUnparseableResults()} has been disabled), so a critically
      * vulnerable image cannot pass green just because the CLI output could not be
@@ -285,9 +342,8 @@ public class ImageBuildScanner extends AbstractBuildScanner {
                     offending++;
                 }
             }
-            // Compliance findings (malware / secrets) are gated against the same
-            // threshold as CVEs (see finding 02); silently ignoring them would let
-            // an image with malware or a leaked credential pass the build.
+            // Compliance findings are gated on the same vulnerability severity as CVEs
+            // (see finding 02). Their compliance severity is display only.
             for (org.jenkinsci.plugins.cortexcloud.shared.Vulnerability v :
                     r.getEntityInfo().getComplianceIssues()) {
                 if (Severity.fromString(v.getSeverity()).meetsOrExceeds(threshold)) {
@@ -343,6 +399,20 @@ public class ImageBuildScanner extends AbstractBuildScanner {
                         "Expected a socket address, e.g. unix:///var/run/docker.sock or tcp://host:2376");
             }
             return FormValidation.ok();
+        }
+
+        /** Static list: no permission is needed without a job; with one, the caller must be able to configure it. */
+        @POST
+        public ListBoxModel doFillUploadModeItems(@AncestorInPath Item item) {
+            if (item != null) {
+                item.checkPermission(Item.CONFIGURE);
+            }
+            ListBoxModel items = new ListBoxModel();
+            items.add("CLI default", "");
+            items.add("Upload results to Cortex Cloud", CortexConstants.UPLOAD_MODE_UPLOAD);
+            items.add("Upload results without code blocks", CortexConstants.UPLOAD_MODE_NO_CODE);
+            items.add("Do not upload (results in Jenkins only)", CortexConstants.UPLOAD_MODE_NO_UPLOAD);
+            return items;
         }
 
         @Override

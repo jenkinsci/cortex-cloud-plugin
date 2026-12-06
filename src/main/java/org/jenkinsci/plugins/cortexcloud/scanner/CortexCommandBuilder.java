@@ -12,11 +12,13 @@ import org.jenkinsci.plugins.cortexcloud.shared.CortexConstants;
  * Cortex CLI contract:
  *
  * <pre>{@code
- *     cortexcli image scan --archive --archive-format docker-archive \
+ *     cortexcli [--upload-mode <mode>] image scan --archive --archive-format docker-archive \
  *         --name <name> --output-format json [--docker-host <sock>] \
  *         [--ci-pipeline-id <id>] [--ci-build-id <id>] [--timeout <s>] <target>
  * }</pre>
  *
+ * - --upload-mode is a global flag: it goes before "image scan". cortexcli 0.111.0
+ *   rejects it after the subcommand ("flag provided but not defined").
  * - --archive is required when the target is a tar archive.
  * - The target (tarball path or image reference) is always the last argument.
  */
@@ -32,7 +34,6 @@ public class CortexCommandBuilder {
     private String ciPipelineId;
     private String ciBuildId;
     private Integer timeoutSeconds;
-    private String source;
     private String uploadMode;
 
     public CortexCommandBuilder(String cliPath) {
@@ -89,13 +90,7 @@ public class CortexCommandBuilder {
         return this;
     }
 
-    /** Sets the scan source (maps to --source); scopes source-based tenant policies to CI scans. */
-    public CortexCommandBuilder source(String source) {
-        this.source = source;
-        return this;
-    }
-
-    /** Sets the upload mode (maps to --upload-mode); controls how much scan data is uploaded/retained. */
+    /** Sets the upload mode (global --upload-mode, placed before "image scan"): upload, no-code or no-upload. */
     public CortexCommandBuilder uploadMode(String uploadMode) {
         this.uploadMode = uploadMode;
         return this;
@@ -113,6 +108,11 @@ public class CortexCommandBuilder {
 
         LinkedList<String> cmd = new LinkedList<>();
         cmd.add(cliPath);
+        if (uploadMode != null && !uploadMode.isEmpty()) {
+            // Global flag: must precede the subcommand.
+            cmd.add(CortexConstants.FLAG_UPLOAD_MODE);
+            cmd.add(uploadMode);
+        }
         cmd.add(CortexConstants.CMD_IMAGE);
         cmd.add(CortexConstants.CMD_SCAN);
 
@@ -143,16 +143,6 @@ public class CortexCommandBuilder {
         if (ciBuildId != null && !ciBuildId.isEmpty()) {
             cmd.add(CortexConstants.FLAG_CI_BUILD_ID);
             cmd.add(ciBuildId);
-        }
-
-        if (source != null && !source.isEmpty()) {
-            cmd.add(CortexConstants.FLAG_SOURCE);
-            cmd.add(source);
-        }
-
-        if (uploadMode != null && !uploadMode.isEmpty()) {
-            cmd.add(CortexConstants.FLAG_UPLOAD_MODE);
-            cmd.add(uploadMode);
         }
 
         if (timeoutSeconds != null && timeoutSeconds > 0) {

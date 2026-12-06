@@ -1,0 +1,4 @@
+Important!
+IaC (Helm) scan skipped. The IAC scanner - Helm framework requires Helm v3/v4 to be installed.
+
+[31mERROR:[0m exit status 1

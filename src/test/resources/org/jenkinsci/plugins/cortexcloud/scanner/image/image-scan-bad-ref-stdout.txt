@@ -1,0 +1,2 @@
+<SCAN_ERROR_START>{"errorCategory":"INVALID_INPUT","message":"invalid image reference does-not-exist/nope:0.0.0: failed to initialize image source: loading image from docker engine: Error response from daemon: reference does not exist"}<SCAN_ERROR_END>
+ERROR: exit status 2

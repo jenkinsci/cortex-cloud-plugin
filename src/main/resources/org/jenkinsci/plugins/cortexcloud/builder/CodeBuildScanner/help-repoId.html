@@ -1,0 +1,7 @@
+<div>
+  Repository ID sent as <code>--repo-id</code>, in <code>owner/repo</code> format, for example <code>my-org/my-repo</code>. Other values fail the build before the scan runs.
+  When blank, it is taken from the Git remote URL (the path after the host, without <code>.git</code>): <code>GIT_URL</code>, or if that is not set,
+  <code>remote.origin.url</code> of the git checkout in the scanned directory.
+  If there is no Git URL, it becomes <code>jenkins/&lt;job name&gt;</code>. Folder jobs keep their folder path (<code>team/app</code>), and a multibranch job's branch segment is dropped.
+  The Git URL is also sent as <code>--repo-url</code>. Any user name or token in the URL (<code>https://user:token@host/...</code>) is removed first.
+</div>
